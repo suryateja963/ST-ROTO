@@ -77,6 +77,8 @@ def report_text(path: str) -> str:
     if rec.get("action") == "restored":
         notes.append("project file was damaged: restored backup %s (damaged file kept as %s)"
                      % (os.path.basename(rec["from"]), os.path.basename(rec["damaged"][0])))
+    elif rec.get("action") == "unreadable":
+        notes.append("WARNING: the project file could not be checked and was left untouched (%s)" % rec["check"]["detail"])
     elif rec.get("action") == "failed":
         notes.append("project file is damaged and no valid backup was found (%s)" % rec["check"]["detail"])
     return "; ".join(n for n in notes if n)

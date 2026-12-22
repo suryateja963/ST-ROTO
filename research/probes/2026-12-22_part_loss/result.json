@@ -1,0 +1,424 @@
+{
+ "parameters": {
+  "PART_DROP": 0.15,
+  "PART_STEP": 0.2,
+  "PART_WINDOW": 12,
+  "PART_MIN_NEIGHBOURS": 3
+ },
+ "sav": {
+  "sav": {
+   "frames": 5527,
+   "base_rate": {
+    "frames": 5527,
+    "wrong_below_0.9": 0.608,
+    "wrong_below_0.5": 0.376
+   },
+   "lost_before": {
+    "frames": 329,
+    "wrong_below_0.9": 0.274,
+    "wrong_below_0.5": 0.274
+   },
+   "part_loss": {
+    "frames": 396,
+    "wrong_below_0.9": 0.854,
+    "wrong_below_0.5": 0.432
+   },
+   "not_flagged_before": {
+    "frames": 203,
+    "wrong_below_0.9": 0.778,
+    "wrong_below_0.5": 0.261
+   },
+   "objects_with_lost": [
+    30,
+    47
+   ],
+   "flagged_frames": [
+    1065,
+    1268
+   ],
+   "wrong_frames_flagged": [
+    0.216,
+    0.263
+   ]
+  },
+  "sav_points3": {
+   "frames": 5527,
+   "base_rate": {
+    "frames": 5527,
+    "wrong_below_0.9": 0.572,
+    "wrong_below_0.5": 0.327
+   },
+   "lost_before": {
+    "frames": 339,
+    "wrong_below_0.9": 0.245,
+    "wrong_below_0.5": 0.245
+   },
+   "part_loss": {
+    "frames": 414,
+    "wrong_below_0.9": 0.872,
+    "wrong_below_0.5": 0.444
+   },
+   "not_flagged_before": {
+    "frames": 190,
+    "wrong_below_0.9": 0.789,
+    "wrong_below_0.5": 0.232
+   },
+   "objects_with_lost": [
+    31,
+    49
+   ],
+   "flagged_frames": [
+    1124,
+    1314
+   ],
+   "wrong_frames_flagged": [
+    0.238,
+    0.286
+   ]
+  },
+  "sav_box": {
+   "frames": 5527,
+   "base_rate": {
+    "frames": 5527,
+    "wrong_below_0.9": 0.529,
+    "wrong_below_0.5": 0.194
+   },
+   "lost_before": {
+    "frames": 402,
+    "wrong_below_0.9": 0.279,
+    "wrong_below_0.5": 0.279
+   },
+   "part_loss": {
+    "frames": 383,
+    "wrong_below_0.9": 0.854,
+    "wrong_below_0.5": 0.295
+   },
+   "not_flagged_before": {
+    "frames": 166,
+    "wrong_below_0.9": 0.765,
+    "wrong_below_0.5": 0.139
+   },
+   "objects_with_lost": [
+    36,
+    50
+   ],
+   "flagged_frames": [
+    1255,
+    1421
+   ],
+   "wrong_frames_flagged": [
+    0.28,
+    0.324
+   ]
+  },
+  "sav_box_only": {
+   "frames": 5527,
+   "base_rate": {
+    "frames": 5527,
+    "wrong_below_0.9": 0.52,
+    "wrong_below_0.5": 0.213
+   },
+   "lost_before": {
+    "frames": 410,
+    "wrong_below_0.9": 0.273,
+    "wrong_below_0.5": 0.273
+   },
+   "part_loss": {
+    "frames": 390,
+    "wrong_below_0.9": 0.841,
+    "wrong_below_0.5": 0.333
+   },
+   "not_flagged_before": {
+    "frames": 173,
+    "wrong_below_0.9": 0.734,
+    "wrong_below_0.5": 0.156
+   },
+   "objects_with_lost": [
+    37,
+    50
+   ],
+   "flagged_frames": [
+    1263,
+    1436
+   ],
+   "wrong_frames_flagged": [
+    0.29,
+    0.334
+   ]
+  }
+ },
+ "green_screen": {
+  "SHOT-112 large woman": [],
+  "SHOT-112 tiny woman": [],
+  "SHOT-113 large woman": [],
+  "SHOT-113 tiny woman": [],
+  "SHOT-114 large man": [],
+  "SHOT-114 large woman": [],
+  "SHOT-114 tiny man": [],
+  "SHOT-114 tiny woman": [],
+  "SHOT-115 large woman": [],
+  "SHOT-115 tiny woman": [],
+  "SHOT-116 large woman": [],
+  "SHOT-116 tiny woman": [],
+  "SHOT-117 large man": [],
+  "SHOT-117 large woman": [],
+  "SHOT-117 tiny man": [],
+  "SHOT-117 tiny woman": [],
+  "SHOT-118 large couple": [],
+  "SHOT-118 large crew": [],
+  "SHOT-118 tiny couple": [
+   16,
+   17,
+   18,
+   19,
+   21
+  ],
+  "SHOT-118 tiny crew": []
+ },
+ "sweep": [
+  {
+   "drop": 0.15,
+   "step": 0.15,
+   "sav_box": {
+    "frames": 476,
+    "wrong_below_0.9": 0.809,
+    "wrong_below_0.5": 0.282
+   },
+   "green_screen": {
+    "SHOT-114 large man": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9
+    ],
+    "SHOT-114 tiny man": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9
+    ],
+    "SHOT-118 tiny couple": [
+     16,
+     17,
+     18,
+     19,
+     21
+    ]
+   }
+  },
+  {
+   "drop": 0.15,
+   "step": 0.2,
+   "sav_box": {
+    "frames": 383,
+    "wrong_below_0.9": 0.854,
+    "wrong_below_0.5": 0.295
+   },
+   "green_screen": {
+    "SHOT-118 tiny couple": [
+     16,
+     17,
+     18,
+     19,
+     21
+    ]
+   }
+  },
+  {
+   "drop": 0.15,
+   "step": 0.25,
+   "sav_box": {
+    "frames": 259,
+    "wrong_below_0.9": 0.911,
+    "wrong_below_0.5": 0.34
+   },
+   "green_screen": {
+    "SHOT-118 tiny couple": [
+     16,
+     17,
+     18,
+     19,
+     21
+    ]
+   }
+  },
+  {
+   "drop": 0.15,
+   "step": 0.3,
+   "sav_box": {
+    "frames": 217,
+    "wrong_below_0.9": 0.908,
+    "wrong_below_0.5": 0.341
+   },
+   "green_screen": {}
+  },
+  {
+   "drop": 0.2,
+   "step": 0.15,
+   "sav_box": {
+    "frames": 454,
+    "wrong_below_0.9": 0.808,
+    "wrong_below_0.5": 0.282
+   },
+   "green_screen": {
+    "SHOT-114 large man": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9
+    ],
+    "SHOT-114 tiny man": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9
+    ],
+    "SHOT-118 tiny couple": [
+     16,
+     17,
+     18,
+     19,
+     21
+    ]
+   }
+  },
+  {
+   "drop": 0.2,
+   "step": 0.2,
+   "sav_box": {
+    "frames": 398,
+    "wrong_below_0.9": 0.844,
+    "wrong_below_0.5": 0.296
+   },
+   "green_screen": {
+    "SHOT-118 tiny couple": [
+     16,
+     17,
+     18,
+     19,
+     21
+    ]
+   }
+  },
+  {
+   "drop": 0.2,
+   "step": 0.25,
+   "sav_box": {
+    "frames": 309,
+    "wrong_below_0.9": 0.851,
+    "wrong_below_0.5": 0.304
+   },
+   "green_screen": {
+    "SHOT-118 tiny couple": [
+     16,
+     17,
+     18,
+     19,
+     21
+    ]
+   }
+  },
+  {
+   "drop": 0.2,
+   "step": 0.3,
+   "sav_box": {
+    "frames": 259,
+    "wrong_below_0.9": 0.888,
+    "wrong_below_0.5": 0.328
+   },
+   "green_screen": {}
+  },
+  {
+   "drop": 0.25,
+   "step": 0.15,
+   "sav_box": {
+    "frames": 423,
+    "wrong_below_0.9": 0.842,
+    "wrong_below_0.5": 0.288
+   },
+   "green_screen": {
+    "SHOT-114 large man": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "SHOT-114 tiny man": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "SHOT-118 tiny couple": [
+     21
+    ]
+   }
+  },
+  {
+   "drop": 0.25,
+   "step": 0.2,
+   "sav_box": {
+    "frames": 376,
+    "wrong_below_0.9": 0.838,
+    "wrong_below_0.5": 0.29
+   },
+   "green_screen": {
+    "SHOT-118 tiny couple": [
+     21
+    ]
+   }
+  },
+  {
+   "drop": 0.25,
+   "step": 0.25,
+   "sav_box": {
+    "frames": 315,
+    "wrong_below_0.9": 0.848,
+    "wrong_below_0.5": 0.298
+   },
+   "green_screen": {
+    "SHOT-118 tiny couple": [
+     21
+    ]
+   }
+  },
+  {
+   "drop": 0.25,
+   "step": 0.3,
+   "sav_box": {
+    "frames": 263,
+    "wrong_below_0.9": 0.882,
+    "wrong_below_0.5": 0.297
+   },
+   "green_screen": {}
+  }
+ ]
+}
