@@ -36,9 +36,9 @@ the same colour), a matte input on `DeepColorCorrect(2)`, `DeepExpression` or `D
 
 | Plate | Checks | Worst error |
 |---|---|---|
-| 1280x720 | 12 / 12 | 1.2 px |
+| 1280x720 | 12 / 12 | 1.8 px |
 | 2048x858 | 12 / 12 | 1.4 px |
-| 640x540, pixel aspect 2 | 12 / 12 | 0.6 px |
+| 640x540, pixel aspect 2 | 12 / 12 | 1.1 px |
 | 1280x720, proxy mode | 12 / 12 | 1.5 px |
 
 Positions were compared modulo 256 px. One proxy run on an overloaded laptop made two points from one click; it passed when
