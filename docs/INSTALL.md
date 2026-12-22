@@ -52,7 +52,7 @@ GPU memory for a track: tiny needs about 3.7 GB with CUDA (2.6 GB with DirectML)
    - checks every file of every package against its SHA-256 (a damaged package installs nothing);
    - copies ST-ROTO to `%LOCALAPPDATA%\ST-ROTO\<version>\`, so no administrator rights are needed;
    - installs every model package lying next to it, after checking that the model belongs to this version;
-   - adds **one marked block** to `%USERPROFILE%\.nuke\init.py`, between `# >>> ST-ROTO >>>` and `# <<< ST-ROTO <<<`. Nothing else in that file changes.
+   - adds **one marked block** to `%USERPROFILE%\.nuke\init.py`, between `# >>> ST-ROTO >>>` and `# <<< ST-ROTO <<<`. Nothing else in that file changes, and the file as it was before is kept next to it as `init.py.before-st-roto`. If the file can't be changed safely, the setup stops before it installs anything and says why.
 5. Press Enter to close, then start Nuke.
 
 **Nothing is downloaded during installation, and ST-ROTO never uses the network.** It works on machines without internet access, and with Nuke blocked by a firewall.
@@ -75,7 +75,7 @@ Run `ST-ROTO-Setup.exe` again, from the folder holding the packages:
 | **1** install / upgrade | Installs the newer `ST-ROTO-<version>.zip` (and any model packages) as a new version and switches Nuke to it. The previous version is kept. Models you installed separately are carried over when the new version expects exactly the same files. |
 | **2** repair | Re-checks every installed file and re-copies the damaged or missing ones from the package (and from the model packages next to it). |
 | **3** roll back | Switches Nuke back to the previously active version. |
-| **4** uninstall | Removes ST-ROTO's files and only its block in `init.py`. An `init.py` that contained nothing else is removed. Your projects, mattes and presets are not touched. |
+| **4** uninstall | Removes ST-ROTO's files and only its block in `init.py`. An `init.py` that contained nothing else is removed. `init.py.before-st-roto` is removed only if your `init.py` is back to that state. Your projects, mattes and presets are not touched. |
 
 Restart Nuke after 1, 3 or 4.
 
@@ -116,6 +116,7 @@ The repository holds code only. Two things have to be built separately: the Pyth
 | Symptom | Check |
 |---|---|
 | No ST-ROTO menu | Run `ST-ROTO-Setup.exe status`. Check that `init.py` has the block, and look in Script Editor for errors. Try **2** (repair). |
+| "init.py has a damaged ST-ROTO block" | One of the two marker lines was deleted. Open `%USERPROFILE%\.nuke\init.py`, delete what is left of the ST-ROTO block and run the setup again. |
 | "package damaged, nothing installed" | The download is incomplete: download it again and compare SHA-256. |
 | "this ST-ROTO version does not know the model …" / "does not match" | The model package belongs to another ST-ROTO version: download the one from the same release. |
 | Status says *device cpu* / *FALLBACK* | Open the **System report**. On NVIDIA, update the driver (CUDA 12). Otherwise check `ST_ROTO_RUNTIME`. |

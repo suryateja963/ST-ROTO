@@ -104,6 +104,89 @@ def test_uninstall_removes_init_py_it_created(tmp_path):
     assert not os.path.exists(os.path.join(home, ".nuke", "init.py"))
 
 
+# ------------------------------------------------------------------ the artist's init.py (audit fix 4)
+ARTIST_FILES = {
+    "windows-1252": u"# r\u00e9glages studio\nimport nuke\nstudio = 1\n".encode("cp1252"),
+    "utf-8 bom + crlf": b"\xef\xbb\xbf" + u"# \u65e5\u672c\r\nimport nuke\r\n\r\n\r\n".encode("utf-8"),
+    "mixed line ends": b"a = 1\r\nb = 2\nc = 3\r\n",
+}
+
+
+def init_file(home, data=None):
+    p = os.path.join(home, ".nuke", "init.py")
+    if data is not None:
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        open(p, "wb").write(data)
+    return p
+
+
+@pytest.fixture
+def pkg(env):
+    return setup.build_package(fake_repo(str(env["tmp"] / "repo"), "1.0.0"), str(env["tmp"] / "p.zip"))["zip"]
+
+
+@pytest.mark.parametrize("kind", sorted(ARTIST_FILES))
+def test_init_py_comes_back_byte_for_byte(env, pkg, kind):
+    orig = ARTIST_FILES[kind]
+    p = init_file(env["home"], orig)
+    setup.install(pkg, env["base"], env["home"])
+    setup.install(pkg, env["base"], env["home"])                 # again: the block is replaced, not repeated
+    data = open(p, "rb").read()
+    assert data.startswith(orig) and data.count(b">>> ST-ROTO >>>") == 1
+    assert open(p + ".before-st-roto", "rb").read() == orig
+    setup.uninstall(env["base"], env["home"])
+    assert open(p, "rb").read() == orig and os.listdir(os.path.dirname(p)) == ["init.py"]
+
+
+def test_lines_added_after_the_block_survive(env, pkg):
+    p = init_file(env["home"], b"a = 1\n")
+    setup.install(pkg, env["base"], env["home"])
+    open(p, "ab").write(b"\n\nb = 2\n")
+    setup.install(pkg, env["base"], env["home"])
+    setup.uninstall(env["base"], env["home"])
+    assert open(p, "rb").read() == b"a = 1\n\n\nb = 2\n"
+    assert open(p + ".before-st-roto", "rb").read() == b"a = 1\n"   # differs from the file now: kept
+
+
+@pytest.mark.parametrize("data, says", [
+    (b"a = 1\n# >>> ST-ROTO >>>\nimport nuke\nb = 2\n", "damaged ST-ROTO block"),
+    (b"a = 1\n# <<< ST-ROTO <<<\nb = 2\n", "damaged ST-ROTO block"),
+    (u"import nuke\n".encode("utf-16"), "UTF-16")])
+def test_an_init_py_that_cannot_be_changed_safely_stops_the_install(env, pkg, data, says):
+    p = init_file(env["home"], data)
+    with pytest.raises(ValueError, match=says):
+        setup.install(pkg, env["base"], env["home"])
+    assert open(p, "rb").read() == data and not os.path.exists(env["base"])
+    assert setup.status(env["base"], env["home"])["registered_in_nuke"] is None      # status still works
+
+
+def test_a_failed_write_leaves_the_old_init_py(env, monkeypatch):
+    p = init_file(env["home"], b"import studio\n" * 50)
+
+    def full(*a):
+        raise OSError("disk full")
+    monkeypatch.setattr(setup.os, "replace", full)
+    with pytest.raises(OSError):
+        setup.register(env["home"], "C:/x/nuke_plugin")
+    assert open(p, "rb").read() == b"import studio\n" * 50
+    assert not os.path.exists(p + ".st-roto-part")
+
+
+def test_the_block_runs_whatever_the_folder_name_and_file_encoding(env):
+    p = init_file(env["home"], b"# -*- coding: cp1252 -*-\n# \xe9\n")
+    folder = u"C:/Users/Jos\u00e9 O'Neil/\u65e5\u672c/nuke_plugin"
+    setup.register(env["home"], folder)
+    assert setup.registered_plugin(env["home"]) == folder
+    seen = []
+    fake = type(sys)("nuke"); fake.pluginAddPath = seen.append
+    old = sys.modules.get("nuke"); sys.modules["nuke"] = fake
+    try:
+        exec(compile(open(p, "rb").read(), p, "exec"), {})
+    finally:
+        sys.modules.pop("nuke") if old is None else sys.modules.update(nuke=old)
+    assert seen == [folder]
+
+
 # ------------------------------------------------------------------ model packages (release 0.1.0, D-046)
 def big_model(repo, name="sam2.1-hiera-large", data=b"large" * 20):
     """A separately shipped model in the fake checkout + the export manifest the version expects for it."""

@@ -7,7 +7,8 @@ Layout of an install (same as the repository, so nuke_plugin/init.py finds every
   <base>/install_state.json                installed versions, the active one, the previous one (rollback)
 default <base> = %LOCALAPPDATA%\\ST-ROTO (user-writable: no administrator rights).
 Nuke registration: a block between '# >>> ST-ROTO >>>' and '# <<< ST-ROTO <<<' in <home>/.nuke/init.py adding the
-active version's nuke_plugin folder; nothing else in that file is touched. <home> = %USERPROFILE% (--home for tests).
+active version's nuke_plugin folder; nothing else in that file is touched, and the file as it was before is kept as
+init.py.before-st-roto. <home> = %USERPROFILE% (--home for tests).
 
   python st_roto_setup.py package  --out ST-ROTO-<v>.zip [--models none|tiny|all]   (from a repository checkout)
   python st_roto_setup.py package-model --model <name> [--out ST-ROTO-model-<name>.zip]  (one model, own download)
@@ -24,6 +25,7 @@ Never downloads anything: everything comes from the package (master prompt secti
 from __future__ import print_function
 
 import argparse
+import ast
 import datetime
 import hashlib
 import io
@@ -327,62 +329,123 @@ def _init_py(home):
     return os.path.join(home, ".nuke", "init.py")
 
 
-def register(home, plugin_dir):
-    """Write (or replace) ST-ROTO's block in <home>/.nuke/init.py; every other line stays as it was."""
+def _init_backup(home):
+    return _init_py(home) + ".before-st-roto"
+
+
+def _read_init(home):
+    """The bytes of the artist's init.py (b"" if there is none). Bytes, not text: the file may be in any encoding
+    (e.g. Windows-1252 comments) and must come out exactly as it went in."""
     p = _init_py(home)
+    if not os.path.exists(p):
+        return b""
+    with io.open(p, "rb") as fh:
+        return fh.read()
+
+
+def _write_init(home, data):
+    """Replace init.py in one step: a full disk or a crash leaves the old file, never half of one."""
+    p = os.path.realpath(_init_py(home))                     # a linked init.py stays a link
     os.makedirs(os.path.dirname(p), exist_ok=True)
-    text = io.open(p, encoding="utf-8").read() if os.path.exists(p) else ""
-    text = _strip_block(text)
-    block = "%s\n# Added by ST-ROTO setup (st_roto_setup.py). Remove with 'st_roto_setup.py uninstall'.\n" \
-            "import nuke\nnuke.pluginAddPath(%r)\n%s\n" % (BEGIN, plugin_dir.replace("\\", "/"), END)
-    if text and not text.endswith("\n"):
-        text += "\n"
-    with io.open(p, "w", encoding="utf-8") as fh:
-        fh.write(text + block)
+    tmp = p + ".st-roto-part"
+    try:
+        with io.open(tmp, "wb") as fh:
+            fh.write(data)
+        if os.path.exists(p):
+            shutil.copymode(p, tmp)
+        os.replace(tmp, p)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
 
 
-def _strip_block(text):
-    """The text without ST-ROTO's block (everything between and including the markers)."""
-    if BEGIN not in text:
-        return text
-    a = text.index(BEGIN)
-    b = text.index(END, a) + len(END)
-    return text[:a] + text[b:].lstrip("\n")
+def _split_block(data):
+    """(bytes before ST-ROTO's block, the block or None, bytes after it). Raises ValueError if only one of the two
+    marker lines is there: guessing where the block ends could delete the artist's own lines."""
+    begin, end = BEGIN.encode("ascii"), END.encode("ascii")
+    a, z = data.find(begin), data.find(end)
+    if a < 0 and z < 0:
+        return data, None, b""
+    if a < 0 or z < a:
+        raise ValueError("init.py has a damaged ST-ROTO block: the line '%s' or '%s' is missing or misplaced. Nothing "
+                         "was changed. Delete what is left of the block by hand, then try again." % (BEGIN, END))
+    z += len(end)
+    for nl in (b"\r\n", b"\n"):                              # the block's own line end, not the artist's blank lines
+        if data.startswith(nl, z):
+            z += len(nl)
+            break
+    return data[:a], data[a:z], data[z:]
+
+
+def _strip_block(data):
+    """init.py without ST-ROTO's block; every other byte as it was."""
+    before, block, after = _split_block(data)
+    return before if block is None else before + _strip_block(after)
+
+
+def check_init(home):
+    """Raise ValueError, before anything is installed, if init.py cannot be changed safely."""
+    p, data = _init_py(home), _read_init(home)
+    if data[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        raise ValueError("%s is saved as UTF-16, which Python and Nuke cannot read. Save it as UTF-8, then try again. "
+                         "Nothing was changed." % p)
+    _strip_block(data)
+    if os.path.exists(p) and not os.access(p, os.W_OK):
+        raise ValueError("%s is read-only. Allow writing to it, then try again. Nothing was changed." % p)
+
+
+def register(home, plugin_dir):
+    """Write (or replace) ST-ROTO's block in <home>/.nuke/init.py; every other line stays as it was. The file as it
+    was before ST-ROTO is kept next to it as init.py.before-st-roto."""
+    check_init(home)
+    data = _read_init(home)
+    rest = _strip_block(data)
+    if data and rest == data:                                # no block yet: this is the artist's own file
+        with io.open(_init_backup(home), "wb") as fh:
+            fh.write(data)
+    nl = "\r\n" if b"\r\n" in rest or (not rest and os.name == "nt") else "\n"
+    # ascii(): the folder name may hold letters that the file's encoding cannot
+    block = nl.join([BEGIN, "# Added by ST-ROTO setup (st_roto_setup.py). Remove with 'st_roto_setup.py uninstall'.",
+                     "import nuke", "nuke.pluginAddPath(%s)" % ascii(plugin_dir.replace("\\", "/")), END, ""])
+    if rest and not rest.endswith(b"\n"):
+        rest += nl.encode("ascii")
+    _write_init(home, rest + block.encode("ascii"))
 
 
 def unregister(home):
-    p = _init_py(home)
-    if not os.path.exists(p):
+    p, bak = _init_py(home), _init_backup(home)
+    data = _read_init(home)
+    rest = _strip_block(data)
+    if rest == data:
         return False
-    text = io.open(p, encoding="utf-8").read()
-    if BEGIN not in text:
-        return False
-    new = _strip_block(text)
-    if not new.strip():                                      # only our block was there: the file was ours
+    if not rest.strip():                                     # only our block was there: the file was ours
         os.remove(p)
     else:
-        with io.open(p, "w", encoding="utf-8") as fh:
-            fh.write(new)
+        _write_init(home, rest)
+    if os.path.exists(bak):
+        with io.open(bak, "rb") as fh:
+            same = fh.read().rstrip(b"\r\n") == rest.rstrip(b"\r\n")
+        if same:                                             # the artist's file is back as it was: no copy needed
+            os.remove(bak)
     return True
 
 
 def registered_plugin(home):
-    p = _init_py(home)
-    if not os.path.exists(p):
+    try:
+        block = _split_block(_read_init(home))[1]
+    except ValueError:
         return None
-    text = io.open(p, encoding="utf-8").read()
-    if BEGIN not in text:
-        return None
-    seg = text[text.index(BEGIN):text.index(END)]
-    for line in seg.splitlines():
+    for line in (block or b"").decode("utf-8", "replace").splitlines():
         if line.startswith("nuke.pluginAddPath("):
-            return line[len("nuke.pluginAddPath("):].strip().rstrip(")").strip("'\"")
+            return ast.literal_eval(line[len("nuke.pluginAddPath("):].strip()[:-1])
     return None
 
 
 # ------------------------------------------------------------------------------------------------ commands
 def install(source, base=None, home=None, activate=True):
     base, home = base or default_base(), home or default_home()
+    if activate:
+        check_init(home)                                     # before any file is copied or replaced
     root, man, cleanup = open_source(source)
     try:
         version = man["version"]
@@ -430,6 +493,7 @@ def rollback(base=None, home=None):
     prev = st.get("previous")
     if not prev or not os.path.isdir(os.path.join(base, prev)):
         raise ValueError("no previous version to roll back to")
+    check_init(home)
     st["previous"], st["active"] = st["active"], prev
     register(home, os.path.join(base, prev, "nuke_plugin"))
     save_state(base, st)
@@ -456,6 +520,7 @@ def verify(base=None, version=None):
 def repair(source=None, base=None, home=None):
     """Re-copy the active version's missing or changed files from the package (and re-register it in Nuke)."""
     base, home = base or default_base(), home or default_home()
+    check_init(home)
     v = verify(base)
     fixed = []
     if v["bad"]:

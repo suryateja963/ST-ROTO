@@ -1,11 +1,12 @@
 # Task Board
 
-Updated 2026-11-18.
+Updated 2026-12-22.
 
 ## Done
 
 | ID | Task | Evidence |
 |---|---|---|
+| T-128 | Audit fixes 4-6: DEF-017 (artist's `init.py` protected during install), DEF-018 (warning for projects on network drives), DEF-014 (guided mattes at 4K about 20x faster, same result) | `DEFECTS.md`, `research/probes/2026-12-22_guided_filter/RESULTS.md`, `tests/unit/test_installer.py`, `test_persistence.py`, `test_matte.py` |
 | T-126 | First real production footage (owner's 7 green-screen shots, 289 frames, 4K 16-bit; read in place, numbers only in git): Track tiny + large through the product in Nuke NC, measured against a keyed reference. 5/7 shots 0.99 core IoU with either model; 113 0.989 when its arm-enclosed hole is counted (shapes have no holes); 118 wide shot: tiny fails on the man (min 0.71) without any review flag (DEF-012), large fixes it (0.949). Despill: edge spill -> 0, core change 0.001-0.014. Holdout math exact (mean err 1e-5). ViTMatte failed at 4K (DEF-013, fixed by tiling); hair quality cannot be judged with a key (visual: ViTMatte recovers strands, softens solid edges). Guided mattes 16 s/frame at 4K (DEF-014). Not yet an artist-completed shot (T-118 stays open) | `research/probes/2026-11-18_real_greenscreen/RESULTS.md` |
 | T-125 | Documentation completed: `docs/INSTALL.md` (versions/editions with honest tested/untested status, hardware, single-artist install, checks, update/rollback/repair/uninstall, command line, studio options marked untested, developer install, problems) and `docs/API_REFERENCE.md` generated from the source by `tools/docs/build_api_reference.py` (every public class/function with signature and docstring; unit test fails when it is out of date); manual / developer guide / README cross-linked | `docs/INSTALL.md`, `docs/API_REFERENCE.md`, `tests/unit/test_docs.py` |
 | T-124 | Documentation (acceptance 19): full user manual `docs/MANUAL.md` (23 sections: concepts, every control, workflows, CG / stereo / node family / panes / presets / GPUs, reference of environment variables, files and limits, troubleshooting) and developer guide `docs/DEVELOPER_GUIDE.md` (architecture and layering, data model and command bus, code map of every module, set-up, model pipeline, tests, feature checklist, release procedure, conventions) | `docs/MANUAL.md`, `docs/DEVELOPER_GUIDE.md` |

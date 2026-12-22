@@ -1,4 +1,4 @@
-"""Model-free soft edges for a hard shape (matting step 1, docs/RESEARCH_2026-11-16_MATTING.md). Pure numpy.
+"""Model-free soft edges for a hard shape (matting step 1, docs/RESEARCH_2026-11-16_MATTING.md). numpy + OpenCV.
 
 `refine_alpha(rgb, mask)`: the shape's hard mask decides what is surely inside / outside; only a band of
 `band` pixels around its edge becomes soft, computed with the colour guided filter (He, Sun, Tang, "Guided Image
@@ -7,7 +7,7 @@ pixel or two, and partially covered pixels get partial alpha. This is an algorit
 licence decision (OQ-22). It does NOT recover individual hair strands far outside the shape; that needs a learned
 matting model plugged into the same mask -> band -> alpha pipeline.
 
-Works on a crop around the edge, so cost scales with the object's outline, not the frame size.
+Works on tiles along the edge, so cost scales with the length of the object's outline, not the frame size.
 """
 from __future__ import annotations
 
@@ -17,13 +17,10 @@ FEATHER_WIDTH = 0.92      # Nuke's ramp ends at ~0.92 x the feather value (resea
 
 
 def box_sum(x: np.ndarray, r: int) -> np.ndarray:
-    """Sum over a (2r+1)x(2r+1) window (clipped at the borders), via an integral image. x: (H, W[, C])."""
-    h, w = x.shape[:2]
-    c = np.cumsum(np.cumsum(np.asarray(x, np.float64), 0), 1)
-    c = np.pad(c, ((1, 0), (1, 0)) + ((0, 0),) * (x.ndim - 2))
-    y0 = np.clip(np.arange(h) - r, 0, h); y1 = np.clip(np.arange(h) + r + 1, 0, h)
-    x0 = np.clip(np.arange(w) - r, 0, w); x1 = np.clip(np.arange(w) + r + 1, 0, w)
-    return c[y1][:, x1] - c[y0][:, x1] - c[y1][:, x0] + c[y0][:, x0]
+    """Sum over a (2r+1)x(2r+1) window (clipped at the borders). x: (H, W[, C]) -> float64."""
+    import cv2
+    return cv2.boxFilter(np.asarray(x, np.float64), -1, (2 * r + 1, 2 * r + 1), normalize=False,
+                         borderType=cv2.BORDER_CONSTANT)          # constant 0 outside = clipped window
 
 
 def box_mean(x: np.ndarray, r: int) -> np.ndarray:
@@ -32,17 +29,28 @@ def box_mean(x: np.ndarray, r: int) -> np.ndarray:
 
 
 def guided_filter(guide: np.ndarray, src: np.ndarray, r: int = 4, eps: float = 1e-3) -> np.ndarray:
-    """Colour guided filter. guide (H, W, 3) float, src (H, W) float -> (H, W) float64."""
+    """Colour guided filter. guide (H, W, 3) float, src (H, W) float -> (H, W) float64. The 3x3 system of each pixel
+    is solved in closed form (symmetric matrix, cofactors): several times faster than np.linalg.solve (DEF-014)."""
     I = np.asarray(guide, np.float64)
     p = np.asarray(src, np.float64)
-    mI = box_mean(I, r)
-    mp = box_mean(p, r)
-    cov = box_mean(I * p[..., None], r) - mI * mp[..., None]                       # (H, W, 3)
-    var = box_mean(I[..., :, None] * I[..., None, :], r) - mI[..., :, None] * mI[..., None, :]
-    var = var + eps * np.eye(3)
-    a = np.linalg.solve(var, cov[..., None])[..., 0]                                 # (H, W, 3)
+    n = box_sum(np.ones(p.shape), r)
+
+    def mean(x):
+        return box_sum(x, r) / (n if x.ndim == 2 else n[..., None])
+
+    mI, mp = mean(I), mean(p)
+    c0, c1, c2 = np.moveaxis(mean(I * p[..., None]) - mI * mp[..., None], -1, 0)
+    R, G, B = np.moveaxis(I, -1, 0)
+    mR, mG, mB = np.moveaxis(mI, -1, 0)
+    rr, rg, rb = mean(R * R) - mR * mR + eps, mean(R * G) - mR * mG, mean(R * B) - mR * mB
+    gg, gb, bb = mean(G * G) - mG * mG + eps, mean(G * B) - mG * mB, mean(B * B) - mB * mB + eps
+    k00, k01, k02 = gg * bb - gb * gb, rb * gb - rg * bb, rg * gb - rb * gg
+    k11, k12, k22 = rr * bb - rb * rb, rg * rb - rr * gb, rr * gg - rg * rg
+    det = rr * k00 + rg * k01 + rb * k02                          # > 0: covariance + eps * identity
+    a = np.stack([k00 * c0 + k01 * c1 + k02 * c2, k01 * c0 + k11 * c1 + k12 * c2,
+                  k02 * c0 + k12 * c1 + k22 * c2], -1) / det[..., None]
     b = mp - (a * mI).sum(-1)
-    return (box_mean(a, r) * I).sum(-1) + box_mean(b, r)
+    return (mean(a) * I).sum(-1) + mean(b)
 
 
 def edge_band(mask: np.ndarray, band: int) -> np.ndarray:
@@ -90,8 +98,10 @@ def object_mask(store, object_id: str, frame: int, height: int, width: int):
     return mask, how
 
 
-def refine_alpha(rgb: np.ndarray, mask: np.ndarray, band: int = 3, radius: int = 8, eps: float = 1e-4,
-                 margin: int = 4) -> np.ndarray:
+EDGE_TILE = 256           # px; refine_alpha skips tiles without edge pixels
+
+
+def refine_alpha(rgb: np.ndarray, mask: np.ndarray, band: int = 3, radius: int = 8, eps: float = 1e-4) -> np.ndarray:
     """Hard mask + plate -> soft alpha (H, W) float32 in [0, 1]. Outside the edge band alpha equals the mask.
 
     rgb: (H, W, 3) float plate in a perceptual-ish encoding (display-referred works best; the guided filter is
@@ -106,16 +116,19 @@ def refine_alpha(rgb: np.ndarray, mask: np.ndarray, band: int = 3, radius: int =
     zone = edge_band(mask, band)
     if not zone.any():
         return alpha
-    ys, xs = np.nonzero(zone)
-    pad = band + 2 * radius + margin
-    y0, y1 = max(0, ys.min() - pad), min(mask.shape[0], ys.max() + pad + 1)
-    x0, x1 = max(0, xs.min() - pad), min(mask.shape[1], xs.max() + pad + 1)
-    crop = np.asarray(rgb, np.float64)[y0:y1, x0:x1, :3]
-    q = guided_filter(crop, mask[y0:y1, x0:x1].astype(np.float64), radius, eps)
-    z = zone[y0:y1, x0:x1]
-    alpha[y0:y1, x0:x1][z] = np.clip(q[z], 0.0, 1.0)
+    h, w = mask.shape
+    pad = 2 * radius                                          # a pixel's result depends on this neighbourhood only
+    for y in range(0, h, EDGE_TILE):
+        for x in range(0, w, EDGE_TILE):
+            z = zone[y:y + EDGE_TILE, x:x + EDGE_TILE]
+            if not z.any():
+                continue
+            y0, x0 = max(0, y - pad), max(0, x - pad)
+            y1, x1 = min(h, y + EDGE_TILE + pad), min(w, x + EDGE_TILE + pad)
+            q = guided_filter(rgb[y0:y1, x0:x1, :3], mask[y0:y1, x0:x1], radius, eps)
+            q = q[y - y0:y - y0 + z.shape[0], x - x0:x - x0 + z.shape[1]]
+            alpha[y:y + EDGE_TILE, x:x + EDGE_TILE][z] = np.clip(q[z], 0.0, 1.0)
     return alpha
-
 
 
 def feathered_alpha(points, feather_x, feather_y, falloff, height, width, width_factor=FEATHER_WIDTH,

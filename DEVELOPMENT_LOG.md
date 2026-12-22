@@ -550,3 +550,7 @@ Owner asked again for the full manual and developer docs; MANUAL.md and DEVELOPE
 ## 2026-11-18 - T-126 owner's green-screen shots
 
 First real production footage (owner's, permission for testing, no images in git). My mistakes on the way: the first boundary score counted the frame edge where the body leaves the frame (fixed: border strip ignored); my first prompt check placed the crew box on empty floor (fixed before the runs); my ViTMatte check script used the wrong model root; my hair "result" first ranked ViTMatte worst - a crop showed the key, not ViTMatte, was the problem, so no hair ranking is claimed. Real defects found: review flags silent on a real failure (DEF-012), ViTMatte out of memory at 4K (DEF-013, fixed with tiles), guided mattes 16 s/frame at 4K (DEF-014). The batch took ~2.5 h, mostly the large-model matte passes at 4K.
+
+## 2026-12-22 - T-128 audit fixes 4-6: init.py, network drives, 4K mattes
+
+`init.py` is now edited as bytes and checked before anything is installed; the audit had shown an install stopping half-way on a Windows-1252 file and an empty `init.py` after a failed write. Projects on network drives give a warning; the journal mode was not changed. Guided mattes: 17.1 s -> 0.8 s per 4096x2160 frame in the filter, 17.4 -> 1.4 s for a whole matte frame incl. EXR (synthetic plate, 4-core Linux machine), largest alpha difference 6e-8. The same tests against the old source: 22 fail. Not done: nothing was run in Nuke, with the built .exe or on a real network share.

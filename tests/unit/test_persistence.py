@@ -277,3 +277,36 @@ def test_backups_with_the_same_timestamp_never_overwrite(tmp_path, monkeypatch):
     ps.backup(p, keep=2)
     assert ps.list_backups(p) == [ps.list_backups(p)[0], paths[2]]               # rotated to the 2 newest
     s.close()
+
+
+# ------------------------------------------------------------------ network drives (audit fix 5)
+@pytest.mark.parametrize("path, network", [
+    ("\\\\server\\share\\p.stroto", True), ("//server/share/p.stroto", True), ("\\\\?\\UNC\\server\\share\\p", True),
+    ("Z:\\shots\\p.stroto", True), ("C:\\shots\\p.stroto", False), ("\\\\?\\C:\\shots\\p.stroto", False)])
+def test_network_paths_on_windows(path, network):
+    drive_type = {"Z:\\": 4, "C:\\": 3}.__getitem__                # 4 = DRIVE_REMOTE, 3 = DRIVE_FIXED
+    assert ps._is_network(path, windows=True, drive_type=drive_type) is network
+
+
+@pytest.mark.parametrize("path, network", [
+    ("/mnt/proj/a/p.stroto", True), ("/mnt/proj/local/p.stroto", False), ("/mnt/project2/p.stroto", False),
+    ("/mnt/my share/p.stroto", True), ("/home/a/p.stroto", False)])
+def test_network_mounts_on_linux(path, network):
+    mounts = ("/dev/sda1 / ext4 rw 0 0\nsrv:/proj /mnt/proj nfs4 rw 0 0\n/dev/sdb1 /mnt/proj/local xfs rw 0 0\n"
+              "//srv/x /mnt/my\\040share cifs rw 0 0\n")
+    assert ps._is_network(path, windows=False, mounts=mounts) is network
+
+
+def test_opening_a_project_on_a_network_drive_warns(tmp_path, monkeypatch):
+    from st_roto_nuke import session
+    monkeypatch.setenv("ST_ROTO_KEY_DIR", str(tmp_path / "keys"))
+    monkeypatch.setenv("ST_ROTO_BACKUP_SECONDS", "0")
+    for name, remote in (("local", False), ("remote", True)):
+        p = str(tmp_path / (name + ".stroto"))
+        if remote:
+            monkeypatch.setattr(ps, "on_network_drive", lambda path: True)
+        session.project(p)
+        try:
+            assert ("network drive" in session.report_text(p)) is remote
+        finally:
+            session.close(p)

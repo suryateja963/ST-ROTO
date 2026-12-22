@@ -43,6 +43,51 @@ def default_backup_dir(project_path: str) -> str:
     return os.path.splitext(os.path.abspath(project_path))[0] + "_backups"
 
 
+# ------------------------------------------------------------------------------------------------ location
+_NETWORK_FS = ("nfs", "cifs", "smb", "afs", "ceph", "lustre", "gluster", "gpfs", "beegfs", "fuse.sshfs",
+               "fuse.gluster", "fuse.ceph", "davfs")
+
+
+def on_network_drive(path: str) -> bool:
+    """True when `path` is on a network drive: a UNC path (\\\\server\\share), a mapped Windows drive letter, or a
+    network mount on Linux. SQLite's WAL mode needs all users of a file on one computer, and file locking is
+    unreliable on many network drives, so a project there can be damaged. False when it cannot be told (macOS)."""
+    p = os.path.abspath(path)
+    return any(_is_network(q) for q in {p, os.path.realpath(p)})
+
+
+def _is_network(p, windows=os.name == "nt", drive_type=None, mounts=None):
+    s = p.replace("\\", "/")
+    if windows:
+        if s.upper().startswith("//?/UNC/"):
+            return True
+        if s.startswith(("//?/", "//./")):                    # extended path of a local drive: //?/C:/...
+            s = s[4:]
+        if s.startswith("//"):
+            return True
+        return s[1:2] == ":" and (drive_type or _windows_drive_type)(s[:2] + "\\") == 4      # DRIVE_REMOTE
+    if mounts is None:
+        try:
+            with open("/proc/mounts", encoding="utf-8", errors="surrogateescape") as fh:
+                mounts = fh.read()
+        except OSError:
+            return False
+    best, fs = "", ""
+    for line in mounts.splitlines():
+        f = line.split(" ")
+        if len(f) < 3:
+            continue
+        d = f[1].replace("\\040", " ").replace("\\134", "\\")
+        if (s == d or s.startswith(d.rstrip("/") + "/")) and len(d) >= len(best):
+            best, fs = d, f[2]
+    return fs.startswith(_NETWORK_FS)
+
+
+def _windows_drive_type(root):
+    import ctypes
+    return ctypes.windll.kernel32.GetDriveTypeW(ctypes.c_wchar_p(root))
+
+
 # ------------------------------------------------------------------------------------------------ integrity
 def check(path: str) -> dict:
     """{"ok", "detail", "schema", "operations"} without modifying the file (read-only connection)."""
