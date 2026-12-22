@@ -236,6 +236,21 @@ def stage_f():
     return r
 
 
+def stage_g():
+    """The rebuilt 0.2.0 files: first install over the Windows-1252 init.py, model packages next to the main zip."""
+    wr(INIT, ORIGINAL)
+    r = {"install": exe(R020, "install", "--source", os.path.join(R020, "ST-ROTO-0.2.0.zip"))}
+    r["status"], r["verify"], r["init"] = exe(R020, "status"), verify("0.2.0"), init_state()
+    r["uninstall"] = exe(R020, "uninstall")
+    r["init_byte_for_byte"] = rd(INIT) == ORIGINAL
+    r["base_left"] = sorted(os.listdir(BASE)) if os.path.isdir(BASE) else None
+    r["passed"] = bool(r["install"]["exit"] == 0 and large_ok(r["status"]) and r["status"]["json"]["active"] == "0.2.0"
+                       and not r["verify"]["bad"] and not r["verify"]["not_in_manifest"]
+                       and r["verify"]["large_files_in_manifest"] == 12 and r["init"]["artist_part_intact"]
+                       and r["uninstall"]["exit"] == 0 and r["init_byte_for_byte"] and r["base_left"] is None)
+    return r
+
+
 if __name__ == "__main__":
     allr = json.load(open(OUT)) if os.path.exists(OUT) else {}
     for s in sys.argv[1:]:

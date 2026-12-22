@@ -2,6 +2,11 @@
 
 Tested: `main` at 1d5c62a, on the RTX 5060 laptop. Product code and tests were not changed.
 
+**Second run, commit 335c33a** (test expectation corrected in T-131, same product code, `MANUAL.md` changed):
+the full acceptance run passes, `docs/acceptance/run_2026-12-22T223546Z.md`: unit, 48 of 48 headless Nuke tests, 8 of 8
+GUI probes, installer, offline. The zip and the exe were built again from that commit (see "Built files"). The table
+and the sections below describe the first run unless they say otherwise.
+
 | Item | Result |
 |---|---|
 | Unit tests | pass: 324 passed, 1 skipped |
@@ -60,13 +65,20 @@ machine, not a real server; a mapped drive letter was not tried.
 
 | File | Bytes | SHA-256 |
 |---|---|---|
-| `ST-ROTO-Setup.exe` | 7,222,424 | `144d26a926c644787ae111a05efe466d4b592eb979ec598e7d1855e56b033f12` |
-| `ST-ROTO-0.2.0.zip` | 672,303,962 | `23c030585f5f88f1dd95ea9032b5ed2bcf3ec72266b1d6189ae7f74d3535eea8` |
+| `ST-ROTO-Setup.exe` | 7,222,424 | `d4e1d45f4321498d28aa133af2670e25516d968ce35dc79d69afd1b9a7c71c12` |
+| `ST-ROTO-0.2.0.zip` | 672,304,013 | `c53c0846bae11862df2ced83a62a4d0ce7d396c52257a83e15d79b57a84e7cf3` |
 | `ST-ROTO-model-sam2.1-hiera-large.zip` | 2,045,556,195 | `b3ededb05e4eef43bb6141a4a286b059611c348928cf1b61c740211a385f3dd1` |
 | `ST-ROTO-model-vitmatte-small-composition-1k.zip` | 103,912,063 | `a83a88911ec908191deaeaf57df9045a01ecac3f371b8e03f60d7762422ae188` |
 
-The model zips have the size of the 0.1.0 ones but another checksum: each package records its build time. These files
-are built from 1d5c62a; any code change after it needs a new build.
+The model zips have the size of the 0.1.0 ones but another checksum: each package records its build time. The
+exe and the main zip are built from 335c33a, the model zips from 1d5c62a (their contents did not change). Any later
+change to the code, `MANUAL.md` or `INSTALL.md` needs a new build.
+
+Check of these files (`installer_cycle.py g`): a first install with the model zips beside it over the Windows-1252
+`init.py`, 22 s. Status shows 0.2.0 with the tiny, large and ViTMatte models, all 1,981 files match
+`INSTALL_MANIFEST.json`, and after uninstall `init.py` is byte for byte the original and the install folder is gone.
+Upgrade, reinstall and rollback (next section) were run with the first build (exe `144d26a9...`, zip `23c03058...`) and
+not repeated; Nuke was not started from this second build.
 
 ## Install, upgrade, roll back (step 6)
 
@@ -104,5 +116,5 @@ artist after the install.
 ## Scripts
 
 Run with the project venv, `-I`; output goes to `tmp/accept_020/`. `audit_paths.py` (4a, 4d), `audit_footage.py` with
-`matte_job.py` (4b, 4c; needs the local plates and the tracked project of T-126), `installer_cycle.py init a b c d e f`
+`matte_job.py` (4b, 4c; needs the local plates and the tracked project of T-126), `installer_cycle.py init a b c d e f g`
 (6), `flags_vs_truth.py <project of the failing test>`; `common.py` and `nuke_job.py` are shared.
