@@ -231,17 +231,17 @@ def model_packages_near(path):
             if f.startswith(MODEL_PREFIX) and f.lower().endswith(".zip")]
 
 
-def _carry_models(base, old, new):
-    """After an upgrade: copy models the new package does not contain from the previous version, if they are
-    exactly what the new version expects (re-hashed), so a 2 GB model need not be downloaded again."""
-    od, nd = os.path.join(base, old), os.path.join(base, new)
+def _carry_models(od, nd):
+    """Copy models the newly installed folder <nd> does not contain from the installed folder <od> (the previous
+    version, or the same version about to be replaced), if they are exactly what the new one expects (re-hashed), so
+    a 2 GB model need not be downloaded again. -> (carried names, names left behind)"""
     src_root = os.path.join(od, "models", "onnx")
     if not os.path.isdir(src_root):
-        return []
-    carried = []
+        return [], []
+    carried, left = [], []
     files = json.load(io.open(os.path.join(nd, MANIFEST), encoding="utf-8"))["files"]
     for name in sorted(os.listdir(src_root)):
-        if os.path.isdir(os.path.join(nd, "models", "onnx", name)):
+        if name.endswith(".copying") or os.path.isdir(os.path.join(nd, "models", "onnx", name)):
             continue
         pre = "models/onnx/%s/" % name
         entries = {}
@@ -251,10 +251,12 @@ def _carry_models(base, old, new):
             entries[rel] = {"bytes": os.path.getsize(p), "sha256": sha256(p)}
         try:
             _check_model_files(nd, name, entries)
-        except ValueError:
-            continue                                         # not what the new version expects: leave it behind
+        except ValueError:                                   # not what the new version expects: leave it behind
+            left.append(name)
+            continue
         stage = os.path.join(nd, "models", "onnx", name + ".copying")
         shutil.rmtree(stage, ignore_errors=True)
+        os.makedirs(os.path.dirname(stage), exist_ok=True)
         shutil.copytree(os.path.join(src_root, name), stage)
         _rename_retry(stage, os.path.join(nd, "models", "onnx", name))
         files = {k: v for k, v in files.items() if not k.startswith(pre)}
@@ -262,7 +264,7 @@ def _carry_models(base, old, new):
         carried.append(name)
     if carried:
         _write_install_manifest(nd, files)
-    return carried
+    return carried, left
 
 
 def open_source(source):
@@ -465,16 +467,18 @@ def install(source, base=None, home=None, activate=True):
             shutil.copy2(os.path.join(root, rel), t)
         with io.open(os.path.join(tmp, MANIFEST), "w", encoding="utf-8") as fh:
             fh.write(json.dumps({"version": version, "installed_utc": _now(), "files": man["files"]}, indent=1))
-        if os.path.isdir(dst):
+        carried, left = [], []
+        if os.path.isdir(dst):                               # same version again: keep its separate models (DEF-016)
+            carried, left = _carry_models(dst, tmp)
             shutil.rmtree(dst)
         _rename_retry(tmp, dst)                              # the version appears complete or not at all
     finally:
         if cleanup:
             shutil.rmtree(cleanup, ignore_errors=True)
     st = load_state(base)
-    carried = []
     if st["active"] and st["active"] != version and os.path.isdir(os.path.join(base, st["active"])):
-        carried = _carry_models(base, st["active"], version)
+        c, l = _carry_models(os.path.join(base, st["active"]), dst)
+        carried, left = sorted(carried + c), sorted((set(left) | set(l)) - set(c))
     if version not in st["versions"]:
         st["versions"].append(version)
     if activate:
@@ -484,7 +488,7 @@ def install(source, base=None, home=None, activate=True):
         register(home, os.path.join(dst, "nuke_plugin"))
     save_state(base, st)
     return {"version": version, "path": dst, "files": len(man["files"]), "active": st["active"],
-            "models_carried_over": carried}
+            "models_carried_over": carried, "models_not_carried_over": left}
 
 
 def rollback(base=None, home=None):

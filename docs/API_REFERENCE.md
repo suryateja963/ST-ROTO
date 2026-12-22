@@ -915,7 +915,8 @@ Model weights are never packaged (they are referenced by id; D-008).
 
 * **`check(path)`**
 
-  > {"ok", "detail", "schema", "operations"} without modifying the file (read-only connection).
+  > {"ok", "detail", "schema", "operations"} without modifying the file (read-only connection); "unreadable": True
+  > is added when the file could not be opened or read at all, so nothing is known about its content.
 
 * **`last_operation(path)`**
 * **`backup(project_path, backup_dir=None, keep=20, reason='auto')`**
@@ -949,7 +950,8 @@ Model weights are never packaged (they are referenced by id; D-008).
 * **`recover(project_path, backup_dir=None)`**
 
   > If the project fails the integrity check: move it (and its -wal/-shm) aside as `.damaged.<stamp>` and
-  > restore the newest backup that passes. Returns {"action": "none"|"restored"|"failed", ...}.
+  > restore the newest backup that passes. A file that could only not be OPENED is left exactly where it is
+  > (DEF-015). Returns {"action": "none"|"unreadable"|"restored"|"failed", ...}.
 
 * **`pack(project_path, zip_path, include_dirs=('_mattes', '_export'), include_sources=False, tool_version='', scripts=())`**
 
@@ -1165,14 +1167,24 @@ and 1.09). They must be calibrated on real footage by the benchmark programme be
   > that have an area (> 0). Catches confidently wrong frames the model's own scores miss (T-078: the synthetic
   > split frame, score 8.0, predicted IoU 0.98, true IoU 0.42). Uncalibrated: CHECK level only.
 
+* **`part_losses(areas)`**
+
+  > {frame: relative loss} for frames where a PART of the object vanished for a while (DEF-012: the shape lost a
+  > man's shirt and trousers on six frames in a row, which `area_jumps` cannot see: the frames in the middle of the
+  > run look like their neighbours, and the drop was 27 %). A run of neighbouring frames is reported when each is
+  > more than PART_DROP smaller than the median of the frames within PART_WINDOW, and the area jumps by more than
+  > PART_STEP on the way in and on the way out. The first / last frame of the shot counts as such an edge if the
+  > other edge is a real jump. Slow changes (walking in, turning, zooms) have no jump and are not reported.
+
 * **`absent_runs(reports)`**
 
   > [(first_frame, last_frame, n_reports)] of consecutive absent reports (score <= 0) between present ones.
 
-* **`review_frames(reports, keyed_frames, areas=None, lost_max_gap=None)`**
+* **`review_frames(reports, keyed_frames, areas=None, lost_max_gap=None, own_frames=())`**
 
   > reports: [{"frame", "object_score", "iou_pred"}], keyed_frames: frames that currently have a key,
-  > areas: optional {frame: shape area} (AI frames). Returns [(frame, level, reason), ...] sorted by frame;
+  > areas: optional {frame: shape area}; own_frames: frames keyed or corrected by the artist (never reported as a lost
+  > part: the artist decided that shape). Returns [(frame, level, reason), ...] sorted by frame;
   > level is LOST or CHECK. Absent runs longer than `lost_max_gap` reports (default LOST_MAX_GAP) flag only their
   > first and last frame (CHECK): real footage objects leave and return.
 

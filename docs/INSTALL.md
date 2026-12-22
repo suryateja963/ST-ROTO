@@ -72,7 +72,7 @@ Run `ST-ROTO-Setup.exe` again, from the folder holding the packages:
 
 | Choice | Effect |
 |---|---|
-| **1** install / upgrade | Installs the newer `ST-ROTO-<version>.zip` (and any model packages) as a new version and switches Nuke to it. The previous version is kept. Models you installed separately are carried over when the new version expects exactly the same files. |
+| **1** install / upgrade | Installs the newer `ST-ROTO-<version>.zip` (and any model packages) as a new version and switches Nuke to it. The previous version is kept. Models you installed separately are carried over when the new version expects exactly the same files; installing the same version again keeps them too. |
 | **2** repair | Re-checks every installed file and re-copies the damaged or missing ones from the package (and from the model packages next to it). |
 | **3** roll back | Switches Nuke back to the previously active version. |
 | **4** uninstall | Removes ST-ROTO's files and only its block in `init.py`. An `init.py` that contained nothing else is removed. `init.py.before-st-roto` is removed only if your `init.py` is back to that state. Your projects, mattes and presets are not touched. |

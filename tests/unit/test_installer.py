@@ -274,3 +274,47 @@ def test_upgrade_carries_separately_installed_models(env):
     r = setup.install(setup.build_package(r3, str(env["tmp"] / "3.zip"))["zip"], env["base"], env["home"])
     assert r["models_carried_over"] == []
     assert name not in setup.status(env["base"], env["home"])["models"]
+
+
+# ------------------------------------------------------------------ DEF-016: same version installed again
+def test_reinstall_of_the_same_version_keeps_the_separate_model(env):
+    repo = fake_repo(str(env["tmp"] / "repo"), "0.1.0")
+    name = big_model(repo)
+    pkg = setup.build_package(repo, str(env["tmp"] / "p.zip"))["zip"]          # no model package next to it
+    m = setup.build_model_package(repo, name, str(env["tmp"] / "large.zip"))["zip"]
+    setup.install(pkg, env["base"], env["home"])
+    setup.install_model(m, env["base"])
+    r = setup.install(pkg, env["base"], env["home"])
+    assert r["models_carried_over"] == [name] and r["models_not_carried_over"] == []
+    assert setup.status(env["base"], env["home"])["models"] == [name, "sam2.1-hiera-tiny"]
+    v = setup.verify(env["base"])                                             # still covered by verify / repair
+    assert v["bad"] == [] and v["files"] == len(json.load(open(os.path.join(r["path"], setup.MANIFEST)))["files"])
+    assert not [d for d in os.listdir(env["base"]) if d.endswith(".installing")]
+
+
+def test_reinstall_reports_a_damaged_model_it_leaves_behind(env):
+    repo = fake_repo(str(env["tmp"] / "repo"), "0.1.0")
+    name = big_model(repo)
+    pkg = setup.build_package(repo, str(env["tmp"] / "p.zip"))["zip"]
+    setup.install(pkg, env["base"], env["home"])
+    setup.install_model(setup.build_model_package(repo, name, str(env["tmp"] / "large.zip"))["zip"], env["base"])
+    open(os.path.join(env["base"], "0.1.0", "models", "onnx", name, "video", "vencoder.onnx"), "wb").write(b"broken")
+    r = setup.install(pkg, env["base"], env["home"])
+    assert r["models_carried_over"] == [] and r["models_not_carried_over"] == [name]
+    assert setup.verify(env["base"])["bad"] == []
+
+
+def test_reinstall_that_fails_while_copying_the_model_keeps_the_old_install(env, monkeypatch):
+    repo = fake_repo(str(env["tmp"] / "repo"), "0.1.0")
+    name = big_model(repo)
+    pkg = setup.build_package(repo, str(env["tmp"] / "p.zip"))["zip"]
+    setup.install(pkg, env["base"], env["home"])
+    setup.install_model(setup.build_model_package(repo, name, str(env["tmp"] / "large.zip"))["zip"], env["base"])
+
+    def full(*a, **k):
+        raise OSError("no space left")
+    monkeypatch.setattr(setup.shutil, "copytree", full)
+    with pytest.raises(OSError):
+        setup.install(pkg, env["base"], env["home"])
+    assert setup.status(env["base"], env["home"])["models"] == [name, "sam2.1-hiera-tiny"]
+    assert setup.verify(env["base"])["bad"] == []
