@@ -1141,16 +1141,8 @@ def on_delivery(group, zip_path: str = None):
 
 
 def _st_roto_version():
-    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    v = os.path.join(root, "VERSION")
-    if os.path.exists(v):
-        return open(v).read().strip()
-    try:
-        import subprocess
-        return "0.1.0-dev+" + subprocess.check_output(["git", "-C", root, "rev-parse", "--short", "HEAD"],
-                                                     stderr=subprocess.DEVNULL).decode().strip()
-    except Exception:                                          # noqa: BLE001
-        return "0.1.0-dev"
+    from st_roto import __version__
+    return __version__
 
 
 def _anchors(group):

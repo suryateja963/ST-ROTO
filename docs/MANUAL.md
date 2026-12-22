@@ -1,10 +1,10 @@
 # ST-ROTO User Manual
 
-For ST-ROTO 0.1.x (pre-release) in Foundry Nuke. Written for compositors and roto artists. It describes the current source code: **scene cuts (section 9) and AMD / Intel GPUs via DirectML (section 20) are not in the 0.1.0 download**, they come with the next release.
+For ST-ROTO 0.2.x (pre-release) in Foundry Nuke. Written for compositors and roto artists. Scene cuts (section 9) and AMD / Intel GPUs via DirectML (section 20) are new in 0.2.0.
 
 ST-ROTO tracks objects through a shot with AI (SAM 2.1) and turns them into **native, animated Nuke Roto shapes**, plus multi-layer EXR mattes. Every AI feature can be switched off: the same node then works as a traditional roto tool with project management, mattes and exports.
 
-> **Status:** pre-release, not production-ready. It has been tested on Nuke 17.1 Non-commercial on Windows, using synthetic test shots and public benchmark footage. Every measured number below has its evidence in `research/probes/`. What is still missing for 1.0 is listed in `docs/ACCEPTANCE.md`.
+> **Status:** pre-release, not production-ready. It has been tested on one computer with Nuke 17.1 Non-commercial on Windows 11, using synthetic test shots, public benchmark footage and seven real green-screen shots. No artist has finished a production shot with it yet. Every measured number below has its evidence in `research/probes/`. What is still missing for 1.0 is listed in `docs/ACCEPTANCE.md`.
 
 ## Contents
 
