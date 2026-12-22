@@ -43,4 +43,4 @@ First issue 2026-11-15; second issue 2026-11-15. Full texts read so far: **SAM L
 
 - Read every licence text in full and record the version and date.
 - Audit training-data licences for each production-candidate model.
-- Software Bill of Materials: not started (no dependencies exist yet).
+- Software Bill of Materials: no machine-readable file yet. Bundled packages, with version and licence, are listed in `NOTICE`; a `pip-audit` scan on 2026-12-22 found no known vulnerabilities in the seven it could check.

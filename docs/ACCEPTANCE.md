@@ -1,4 +1,4 @@
-# ST-ROTO acceptance criteria (master prompt section 30) — status 2026-11-18
+# ST-ROTO acceptance criteria (master prompt section 30) — status 2026-12-22
 
 "ST-ROTO is not ready for version 1.0 merely because the plugin loads." Every criterion below has a reproducible
 verification method. **Automated** = run by `tools/acceptance/run_acceptance.py` (dated reports in
@@ -28,8 +28,8 @@ Verified environment so far: Windows 11, Nuke 17.1v3 **Non-commercial** only, RT
 | 16 | Verified compatibility claims | manual: `COMPATIBILITY_MATRIX.md` claims each backed by a run | T-032 (research only) | **not met** | every claim beyond Nuke 17.1 NC is unverified |
 | 17 | Tested collaboration functionality | automated: leases, roles, keys, signed history (simulated co-workers), replication prototype | T-020, T-083, T-084, T-094 | **partly** | no network transport; no test with two real machines |
 | 18 | Reproducible quality benchmarks | rerun the SA-V tools (`research/probes/2026-11-16_calibration`, `2026-11-16_shape_fit`) | T-068, T-080, T-082, T-107 (`docs/BENCHMARK_METHODOLOGY.md` v1 published) | **partly** | competitor benchmarks (REQ-190) not run (no lawful access to the products) |
-| 19 | Complete documentation | manual review; unit test keeps the API reference in step with the code | `docs/MANUAL.md`, `docs/DEVELOPER_GUIDE.md` (T-124), `docs/INSTALL.md`, `docs/API_REFERENCE.md` (generated, T-125), `docs/USER_GUIDE_v0.md`, release notes, registers, RESULTS files | **partly** | install guide verified on one edition only (17.1 NC; other versions/editions documented as untested); not yet reviewed by an artist |
-| 20 | No critical release-blocking defects | automated `defects` step: no OPEN row with 'blocks release = yes' in DEFECTS.md; every acceptance run green | DEFECTS.md (T-105): 11 recorded, 1 open (DEF-009, minor), 0 open release blockers | **partly** | criteria 1-19 still have gaps; the register is only as complete as testing so far |
+| 19 | Complete documentation | manual review; unit test keeps the API reference in step with the code | `docs/MANUAL.md`, `docs/DEVELOPER_GUIDE.md` (T-124), `docs/INSTALL.md`, `docs/API_REFERENCE.md` (generated, T-125), release notes, registers, RESULTS files | **partly** | install guide verified on one edition only (17.1 NC; other versions/editions documented as untested); not yet reviewed by an artist |
+| 20 | No critical release-blocking defects | automated `defects` step: no OPEN row with 'blocks release = yes' in DEFECTS.md; every acceptance run green | `DEFECTS.md` (T-105): the counts are in each acceptance report | **partly** | criteria 1-19 still have gaps; the register is only as complete as testing so far |
 
 **Summary:** 3 met (v0), 16 partly, 1 not met (16, compatibility claims). Blocked items: C++/NDK (licence), Silhouette/Mocha formats
 (applications). The largest remaining gaps for 1.0: other Nuke versions/editions (2, 16), real production shots
