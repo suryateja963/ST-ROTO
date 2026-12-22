@@ -124,11 +124,12 @@ def shown(p):
 
 def spot(fx, fy):
     """A position near (fx, fy) that is safely inside one 32-pixel cell of the code, and its true x, y modulo 256.
-    The neighbours must be readable too and red must grow to the right, green upwards: a border blends two cells."""
+    The neighbours must be readable too and red must grow to the right, green upwards: a border blends two cells. With
+    pixel aspect 2 one image pixel is ~3.8 screen pixels wide, so the sideways neighbours are 5 screen pixels away."""
     base = at(fx, fy)
     for k in range(60):
-        p = base + QPoint((k % 8) * 5, (k // 8) * 5)
-        c, le, ri, up, dn = [shown(p + QPoint(*d)) for d in ((0, 0), (-3, 0), (3, 0), (0, -3), (0, 3))]
+        p = base + QPoint((k % 12) * 7, (k // 12) * 5)
+        c, le, ri, up, dn = [shown(p + QPoint(*d)) for d in ((0, 0), (-5, 0), (5, 0), (0, -3), (0, 3))]
         if (le[0] < c[0] < ri[0] and dn[1] < c[1] < up[1] and .1 < c[0] < .9 and .1 < c[1] < .9
                 and ri[0] - le[0] < .3 and up[1] - dn[1] < .3):
             cell = int(c[2] * 64)
