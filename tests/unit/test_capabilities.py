@@ -27,7 +27,7 @@ def test_full_featured_nc_machine():
     assert st["Tracking plates above 1920x1080"] == cap.LIMITED
     assert st["Rendering ST_Roto output above 1920x1080"] == cap.UNAVAILABLE
     assert st["Python node access"] == cap.LIMITED
-    assert st["C++ plug-ins (in-process inference, Deep)"] == cap.UNAVAILABLE
+    assert st["C++ plug-ins (custom viewer drawing)"] == cap.UNAVAILABLE
     nodes = [x for x in feats if x["feature"] == "Python node access"][0]
     assert "10 nodes per session" in nodes["reason"] and "measured" in nodes["reason"]
 

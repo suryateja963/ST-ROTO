@@ -61,7 +61,7 @@ GPU memory for a track: tiny needs about 3.7 GB with CUDA (2.6 GB with DirectML)
 
 ## 4. Check the installation
 
-1. In Nuke, check that **Nodes › ST-ROTO** contains **ST_Roto**, **ST_RotoMatte** and **ST_RotoOutput**, and that the main menu has an **ST-ROTO** entry.
+1. In Nuke, check that **Nodes › ST-ROTO** contains **ST_Roto**, **ST_RotoMatte**, **ST_RotoOutput** and **ST_RotoDeep**, and that the main menu has an **ST-ROTO** entry.
 2. **ST-ROTO › System report…** shows the Nuke edition and its limits, the GPU, which AI runtime is active and why, the installed models, and whether each fits in GPU memory.
 3. **Windows › Custom › ST-ROTO Models** offers **Verify** (SHA-256 of every model file) and **Self-test** (tracks a generated test image and reports accuracy and speed).
 4. Run a quick track on any shot (`docs/MANUAL.md`, section 4).

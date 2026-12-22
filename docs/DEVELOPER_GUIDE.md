@@ -114,7 +114,8 @@ The bus enforces the protection rules (REQ-042):
 | Module | Purpose |
 |---|---|
 | `node` | the ST_Roto group: knobs, callbacks, every `on_*` button handler, jobs |
-| `family` | ST_RotoMatte and ST_RotoOutput |
+| `family` | ST_RotoMatte, ST_RotoOutput and ST_RotoDeep |
+| `viewer_clicks` | Ctrl+click / Ctrl+Shift+drag in the viewer → prompts, through Nuke's colour sampler (mapping in `st_roto.viewer_pick`) |
 | `track` | prompts → tracking → ops; re-track plans; checkpoints |
 | `pixels` | frames out of Nuke, the resolution cap, missing frames |
 | `roto_export` | native Roto shapes in and out, views, roles, review colours |
