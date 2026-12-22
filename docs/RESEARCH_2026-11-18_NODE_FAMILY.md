@@ -39,7 +39,7 @@ ST-ROTO finds them by name.
 | 5 Spline | ST_Roto's native Roto shapes (+ Copy to RotoPaint) | shapes are native Nuke Roto (REQ-041): editable without ST-ROTO |
 | 6 Refine | ST_RotoMatte's refine settings (guided / ViTMatte / hard, offset, blur, core/edge) | refinement only exists as a matte operation (shapes are never changed by it) |
 | 7 Holdout | ST_RotoMatte's role filter (holdout / garbage / add) + object roles (T-098) | a holdout IS a matte of the holdout objects; one node type with a filter avoids two near-identical nodes |
-| 8 Deep | not a node yet | Deep-sample-native operations need the NDK (T-011b, D-011); Deep holdouts can be made today with Nuke's DeepHoldout from an ST_RotoMatte output |
+| 8 Deep | **ST_RotoDeep** (T-130, 2026-12-23) | Sample-preserving keep / holdout by a flat matte with Nuke's own Deep nodes; the earlier conclusion that this needs the NDK was wrong (`research/probes/2026-12-23_python_route`) |
 | 9 Stereo | ST_Roto (track every view, per-view objects, consistency flags, T-109); ST_RotoMatte renders per view (%V) | stereo is a property of tracking and mattes, not a separate image operation |
 | 10 Output | **ST_RotoOutput** | NEW: shape export (JSON + SVG), delivery package, project package, backup for a shot |
 
@@ -58,6 +58,5 @@ Track / Re-track); the family nodes read the project as it is.
 ## 5. Not done / open
 
 * Commercial editions: D-012 foresees the full family there (plug-in nodes via the NDK, T-011b).
-* Deep module: NDK (T-011b).
 * A gizmo distribution (.gizmo files) was measured to work in NC, but the Python-built groups are kept: their knobs
   and callbacks come from the installed ST-ROTO version, so no gizmo files must be kept in step.

@@ -562,3 +562,7 @@ Work done in a cloud container: unit tests only, nothing run in Nuke. DEF-015: `
 ## 2026-12-22 - T-129 release 0.2.0 preparation
 
 One version number (`VERSION`; `pyproject.toml`, `st_roto.__version__`, the setup and the node read it). Corrected: README and manual (seven real shots were tested), compatibility matrix (17.1 NC and the RTX 5060 were listed as untested), defect counts in ACCEPTANCE.md, the licence register's bill-of-materials line, Windows 10 (Foundry lists only Windows 11 for 17.1). `package` refuses incomplete checkouts. Not done in this step: no release was built or published, nothing was run in Nuke.
+
+## 2026-12-22 - T-130 Python instead of C++
+
+The owner asked to move the C++ parts to Python. There was no C++ code, only a plan (D-011), so the two missing features were built in Python. Earlier notes said both needed the NDK; measuring showed that was wrong. Mistakes on the way: my first click handler refused every click, because a Viewer node always reports 640x480; a click on the centre of a sampled box moved the box; a second click on the same pixel was lost; my deep test expected unmultiplied colours. All were found by running in Nuke and fixed. One proxy-mode run made two points from one click while the laptop was overloaded; it passed when run alone and the cause is not proven. After these runs the branch was merged with main; five headless tests, the click test (three set-ups) and the menu test were repeated on the merged code and pass. The full acceptance run follows.

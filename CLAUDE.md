@@ -19,7 +19,7 @@ Owner's full specification: `docs/MASTER_PROMPT.md` (authoritative). Public repo
 
 1. Everything stays in `D:\ST-ROTO` (D-001/D-006): code, models, venvs, caches, probes. Use the session scratchpad only for throw-away files.
 2. Never claim untested work is done; label prototypes; report failures and own mistakes honestly in `DEVELOPMENT_LOG.md`.
-3. Never silently reduce scope (§28). C++/NDK/Deep stay mandatory for 1.0 but are deferred until a plug-in-capable licence (D-011).
+3. Never silently reduce scope (§28). Features planned in C++ are built in Python where Nuke supports it (D-047, changes D-011): Deep and viewer clicks are done (T-130).
 4. No model download without owner approval (§15). Approved so far: D-015 + SAM 2.1 large. Weights and exports are never committed (`models/weights/`, `models/onnx/` ignored; checksums in `models/manifests/`).
 5. Privacy: never publish the owner's email or local user name/paths (redact temp paths in probe outputs). Commit ONLY via `tools/dev/commit_checked.ps1 -MessageFile <file>` (it aborts on any privacy match). Commits use `suryateja963` / `74024559+suryateja963@users.noreply.github.com` (repo-local git config). Before each commit run: `git grep --cached -i -n -e surya -e gmail | Select-String -NotMatch 'suryateja963'` → must print nothing.
 6. Ask before system-wide changes (installs outside the project, NUKE_PATH, ~/.nuke). The owner has NOT enabled the plugin in their Nuke yet (see `docs/INSTALL.md`).
@@ -68,6 +68,8 @@ Owner's full specification: `docs/MASTER_PROMPT.md` (authoritative). Public repo
 - OCIO `applyRGB` is in place; never pass the caller's array (`st_roto.colour.OcioTransform` copies).
 - Stereo: a Write without %V must be executed with `views=[v]` in a multi-view script (else it fails); Roto shape view = attributes `nv` + `view1..n` (1-based view indices).
 - Roto composites shapes OVER the input alpha unless `replace` is on (plates with alpha -> white alpha). Python OpenEXR groups `<layer>.R/G/B/A` unless `separate_channels=True`. Sample motion vectors nearest-pixel (bilinear mixes object/background at edges). Nuke VectorGenerator headless NC: unusable output.
+- Viewer clicks (T-130): Ctrl+click fills the Viewer knob `colour_sample_bbox` (units of half the image width from the centre, start value -0.5 -0.3 0.5 0.3) and fires knobChanged ~4 times; the Viewer node always reports 640x480 (use `nuke.expression("Viewer1.input0.width")`); reset the knob after a pick; `nuke.zoom()`/`nuke.center()` do not follow the viewer.
+- Deep (T-130): `Node.deepSampleCount` returns 0 headless and `deepSample` can crash Nuke: read deep EXRs with OpenEXR. DeepFromImage premultiplies. A second input on DeepExpression / DeepColorCorrect has no effect; carry a flat matte with DeepRecolor.
 - Viewer (NC, Python): no drawing, `ViewerWindow.showStatusMessage()` takes no text; Viewer knobChanged fires on frame change (after the event loop); Roto overlay colour attrs ro/go/bo/ao (ao=0 = default red). Screen-capture the viewer for GUI checks (`widget.grab()` gives black GL).
 - NC node budget (T-112): EVERY nuke.toNode / nuke.nodes.X call costs 1 of 10 (same node again too, del frees nothing); nuke.nodePaste of a whole graph costs 1 and returns its LAST node; thisNode() in callbacks is free. Build inner graphs by paste (family.MAIN_INNER / MATTE_INNER).
 - Alembic: no Python bindings; write via Nuke's USD (`pxr`, usdAbc plug-in). Nuke 17 reads .abc with GeoImport (USD), meshes not curves. Pass forward slashes to Nuke file knobs (backslashes = escapes).

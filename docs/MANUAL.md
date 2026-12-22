@@ -24,7 +24,7 @@ ST-ROTO tracks objects through a shot with AI (SAM 2.1) and turns them into **na
 14. [Project safety: backups, recovery, packages](#14-project-safety-backups-recovery-packages)
 15. [CG plates: extra channels, Cryptomatte, motion vectors](#15-cg-plates-extra-channels-cryptomatte-motion-vectors)
 16. [Stereo and multi-camera](#16-stereo-and-multi-camera)
-17. [The node family: ST_RotoMatte and ST_RotoOutput](#17-the-node-family-st_rotomatte-and-st_rotooutput)
+17. [The node family: ST_RotoMatte, ST_RotoOutput and ST_RotoDeep](#17-the-node-family-st_rotomatte-st_rotooutput-and-st_rotodeep)
 18. [Panes: Objects and Models](#18-panes-objects-and-models)
 19. [Presets](#19-presets)
 20. [Graphics cards, models and performance](#20-graphics-cards-models-and-performance)
@@ -75,7 +75,7 @@ Create the node with **Nodes › ST-ROTO › ST_Roto**, with your Read node sele
 | Section | What is there |
 |---|---|
 | top | **project file**, **object name** |
-| **prompts** | **point** handle and **box** in the viewer; **+ Include**, **− Exclude**, **Clear points**, **Clear all**, **Set box**, **Clear box**; *prompt from* / *source* / **Use as prompt** for rough masks; the line listing every prompted object |
+| **prompts** | **point** handle and **box** in the viewer; **+ Include**, **− Exclude**, **Clear points**, **Clear all**; **Click include**, **Click exclude**, **Stop clicking** for clicks directly in the viewer; **Set box**, **Clear box**; *prompt from* / *source* / **Use as prompt** for rough masks; the line listing every prompted object |
 | **AI** | **disable AI** tick box; *model*, *device*, *points*, *AI input colour*; **Load model**, **Preview**, **Track**, **Cancel**, **Resume track**; **Re-track object**, **Re-track all**, **Re-track flagged**, *re-track model*; *re-track range* (whole shot / from-to), **Lock range**, **Unlock range**; *exclude frames*; *scene cuts*, *stop at scene cuts*, **Detect cuts**; stereo options; **Re-prompt here**; **Reduce chatter** |
 | **mattes** | *edges*, *soft edges*, *matte size*, *RGB in mattes*, *spill*, *edge offset*, *edge blur*, *core/edge width*, *object role* / **Set role**, *matte folder*, **Render mattes (EXR)** |
 | output buttons | **Save Roto edits to project**, **Export shapes (JSON + SVG)**, **Export Alembic**, **Copy shapes to RotoPaint**, **Import shapes (JSON)**, **Back up now**, **Package project**, **Delivery package**, **System report** |
@@ -95,6 +95,8 @@ The node contains a normal Nuke **Roto** node with your shapes. Open the group (
 5. Mark the object. A box plus one click works best:
    - drag the corners of the **box** in the viewer around the object and press **Set box**;
    - drag the **point** handle onto the object and press **+ Include**.
+
+   Or do both directly in the viewer: press **Click include**, then Ctrl+Shift+drag around the object and Ctrl+click on it (section 5).
 6. Press **Preview**. The AI's selection on this frame appears as a temporary shape. If it's wrong, add **− Exclude** points or adjust the box.
 7. Press **Load model** once per Nuke session. Nuke pauses for a few seconds.
 8. Press **Track**. The status line shows progress, and **Cancel** stops the run.
@@ -121,6 +123,15 @@ Measured on 51 real benchmark shots (SA-V):
 - **Clear box** removes only the box. **Clear points** removes the named object's box and points. **Clear all** clears every object.
 
 **Several objects.** Change *object name* and prompt the next object, on any frame. The line under the prompts lists every prompted object. A single **Track** tracks them all in one pass, and each frame is analysed once.
+
+**Clicking directly in the viewer.** View the plate or the ST_Roto node, then press **Click include**:
+
+- **Ctrl+click** adds an include point where you click, on the current frame.
+- **Ctrl+Shift+drag** sets the object's box.
+- **Click exclude** switches to exclude points.
+- **Stop clicking** ends it. Until then every colour sample you take in the viewer becomes a prompt.
+
+This uses Nuke's own colour sampler, so while clicking is on, the viewer's sampled colour readout clears after each click. The **point** handle moves to where you clicked. The image in the viewer must have the same proportions as the node's plate.
 
 **Rough masks.** Instead of clicks you can give a rough mask:
 
@@ -306,7 +317,7 @@ Each object is tracked in every view on that view's own pixels. ST-ROTO finds th
 
 **Camera rigs.** Use this when the cameras are toed-in, rolled, vertically offset or have different lenses. Name the camera nodes in *cameras*, for example `left=CamL, right=CamR`, or `A=CamA, B=CamB, C=CamC` for more views. ST-ROTO then searches along each epipolar line at the size the depth implies (on a synthetic three-camera rig it found the object on 31 of 32 view-frames). It flags shapes that sit off their epipolar line, and **Check views (cameras)** re-checks after you edit.
 
-## 17. The node family: ST_RotoMatte and ST_RotoOutput
+## 17. The node family: ST_RotoMatte, ST_RotoOutput and ST_RotoDeep
 
 Create these from **Nodes › ST-ROTO**, preferably with your ST_Roto node selected so they take over its project and shot.
 
@@ -317,7 +328,14 @@ Create these from **Nodes › ST-ROTO**, preferably with your ST_Roto node selec
 
   Until you press **Render mattes** it passes its input through unchanged.
 - **ST_RotoOutput** holds **Export shapes**, **Delivery package**, **Package project** and **Back up** for a shot.
-- Both nodes have **Check**, which lists the project's shots and objects. They read the project as it is, so press *Save Roto edits to project* on the ST_Roto node first if you edited shapes by hand.
+- ST_RotoMatte and ST_RotoOutput have **Check**, which lists the project's shots and objects. They read the project as it is, so press *Save Roto edits to project* on the ST_Roto node first if you edited shapes by hand.
+
+**ST_RotoDeep** applies a matte to a deep image. Connect the deep stream to **deep** and an ST_Roto, ST_RotoMatte or any other flat image with an alpha to **matte**, then press **Check inputs**.
+
+- *operation*: **keep inside matte** multiplies every deep sample by the matte; **hold out matte** multiplies it by 1 − matte.
+- *only between depths*: changes only samples that lie completely between *near* and *far*, in the deep image's own depth units. A volumetric sample that is partly inside is not split; it stays unchanged.
+- The output stays deep. No sample is removed, even where it becomes fully transparent, and depths and other channels are unchanged. Two helper channels, `st_deep.m` and `st_deep.o`, stay in the stream with the value 0.
+- **Soft edges:** each sample is scaled on its own, so where several samples overlap, the flattened result is slightly more opaque than the flat image multiplied by the matte. With two samples of alpha 0.5 and a matte of 0.5 it is 0.4375 instead of 0.375. At matte values 0 and 1 both agree.
 
 ## 18. Panes: Objects and Models
 

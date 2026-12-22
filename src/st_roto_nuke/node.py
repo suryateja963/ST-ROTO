@@ -13,8 +13,9 @@ Artist workflow (knob tab ST-ROTO):
   4. "Track" tracks every prompted object forward from its prompt frame, in one pass on a worker thread (each frame
      is rendered and encoded once); the result is stored in the project (AI provenance, ONE undo step) and
      synchronised into the Roto node without touching shapes edited there.
-Python viewer clicks are not used: Non-commercial cannot load C++ overlays and Nuke offers no supported Python
-mapping from viewer clicks to image coordinates; the XY knob handle is Nuke's native in-viewer point.
+Clicking directly in the viewer needs no C++ either: "Click include" / "Click exclude" turn Nuke's own colour sampler
+(Ctrl+click, Ctrl+Shift+drag for a box) into prompts (st_roto_nuke.viewer_clicks). Drawing custom graphics in the viewer
+is still not possible from Python.
 """
 from __future__ import annotations
 
@@ -78,6 +79,17 @@ def create(source=None, project_path: str = ""):
     cp.setTooltip("Removes the points of the object named above.")
     _button(group, "stroto_clear_all", "Clear all", "n.on_clear_points(nuke.thisNode(), every_object=True)",
             new_line=False)
+    for name, label, code, tip in (
+            ("stroto_view_inc", "Click include", "v.arm(nuke.thisNode(), 1)",
+             "Then Ctrl+click the object in the viewer: every click adds an include point on the current frame. "
+             "Ctrl+Shift+drag sets the object's box. Press Stop clicking when you are done."),
+            ("stroto_view_exc", "Click exclude", "v.arm(nuke.thisNode(), 0)",
+             "Then Ctrl+click in the viewer on things that must NOT be included."),
+            ("stroto_view_stop", "Stop clicking", "v.disarm(nuke.thisNode())",
+             "Ctrl+click in the viewer goes back to only sampling colours.")):
+        vb = _button(group, name, label, "import st_roto_nuke.viewer_clicks as v; " + code,
+                     new_line=name == "stroto_view_inc")
+        vb.setTooltip(tip)
     bx = nuke.BBox_Knob("stroto_box", "box")
     bx.setTooltip("Drag this rectangle's corners in the viewer around the object, then press Set box. A box is the "
                   "most reliable prompt for parts of something bigger (a sleeve, a bag, one of several people); add "
@@ -360,7 +372,8 @@ ON_CREATE = ("try:\n"
              "    import st_roto_nuke.node as n; n.apply_ai_visibility(nuke.thisNode())\n"
              "except Exception:\n"
              "    pass\n")
-AI_KNOBS = ("stroto_click", "stroto_add_inc", "stroto_add_exc", "stroto_clear", "stroto_clear_all", "stroto_box",
+AI_KNOBS = ("stroto_view_inc", "stroto_view_exc", "stroto_view_stop",
+            "stroto_click", "stroto_add_inc", "stroto_add_exc", "stroto_clear", "stroto_clear_all", "stroto_box",
             "stroto_set_box", "stroto_clear_box", "stroto_points", "stroto_points_info", "stroto_click_frame",
             "stroto_model", "stroto_device", "stroto_anchors", "stroto_load", "stroto_preview", "stroto_track",
             "stroto_resume", "stroto_retrack", "stroto_retrack_all", "stroto_reprompt", "stroto_reprompt_point",

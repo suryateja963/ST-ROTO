@@ -2476,6 +2476,68 @@ def test_node_family(res):
     return bool(ok)
 
 
+def test_deep_node(res):
+    """ST_RotoDeep (Deep in Python with Nuke's own Deep nodes, no C++): a two-sample deep stream (depth 1 and 2, alpha
+    0.5, different colours) and a matte of 0 / 0.5 / 1. Every sample is read back from a deep EXR: count and depths
+    unchanged, colour and alpha multiplied (keep, hold out, hold out between two depths); inputs are validated."""
+    import OpenEXR
+    import st_roto_nuke.family as fam
+    w, h = 96, 54
+    tmp = tempfile.mkdtemp().replace("\\", "/")
+
+    def paste(text):
+        path = tmp + "/graph.nk"
+        open(path, "w").write(text)
+        return nuke.nodePaste(path)
+    fmt = '"%d %d 0 0 %d %d 1 st_small"' % (w, h, w, h)
+    const = 'Constant {\n inputs 0\n channels rgba\n color {%s}\n format ' + fmt + '\n}\n'
+    dfi = 'DeepFromImage {\n set_z true\n z %d\n}\n'
+    deep = paste(const % "0.4 0.1 0 0.5" + dfi % 1 + const % "0 0.2 0.3 0.5" + dfi % 2
+                 + 'DeepMerge2 {\n inputs 2\n name st_test_deep\n}\n')
+    matte = paste(const % "0 0 0 0" + 'Expression {\n expr3 "x < 32 ? 0 : x < 64 ? 0.5 : 1"\n name st_test_matte\n}\n')
+    g = fam.create_deep(deep, None)
+    ok = fam.on_deep_check(g) is False
+    res["no_matte"] = g["stroto_status"].value()
+    ok &= "connect input 'matte'" in res["no_matte"] and fam.is_deep(deep) and not fam.is_deep(matte)
+    g.setInput(1, matte)
+    ok &= fam.on_deep_check(g) is True
+    res["checked"] = g["stroto_status"].value()
+    dw = nuke.nodes.DeepWrite(inputs=[g])
+    dw["file_type"].setValue("exr")
+
+    def samples(tag):
+        """{x: (depths, {channel: samples})} at one pixel of each matte area, depths ascending."""
+        path = "%s/%s.exr" % (tmp, tag)
+        dw["file"].setValue(path)
+        nuke.execute(dw, 1, 1)
+        with OpenEXR.File(path, separate_channels=True) as f:
+            ch = {k: v.pixels for k, v in f.channels().items()}
+        out = {}
+        for x in (10, 48, 80):
+            z = np.asarray(ch["Z"][20, x], dtype=float)
+            order = np.argsort(z)
+            out[x] = (z[order], {c: np.asarray(ch[c][20, x], dtype=float)[order] for c in "RGBA"})
+        return out
+    # DeepFromImage multiplies the colour by alpha (measured): Constant 0.4 at alpha 0.5 -> sample 0.2
+    src = {"R": [0.2, 0], "G": [0.05, 0.1], "B": [0, 0.15], "A": [0.5, 0.5]}
+    # weights per sample at matte 0 / 0.5 / 1
+    cases = {"keep": (0, False, {10: (0, 0), 48: (.5, .5), 80: (1, 1)}),
+             "holdout": (1, False, {10: (1, 1), 48: (.5, .5), 80: (0, 0)}),
+             "range": (1, True, {10: (1, 1), 48: (1, .5), 80: (1, 0)})}
+    g["stroto_near"].setValue(1.5); g["stroto_far"].setValue(3.5)
+    for tag, (op, rng, weights) in cases.items():
+        g["stroto_deep_op"].setValue(op); g["stroto_use_range"].setValue(rng)
+        got, worst = samples(tag), 0.0
+        for x, wt in weights.items():
+            z, c = got[x]
+            if len(z) != 2 or np.abs(z - [1, 2]).max() > 1e-4:
+                res[tag + "_samples"] = [x, z.tolist()]; return False
+            worst = max(worst, max(float(np.abs(c[k] - np.multiply(src[k], wt)).max()) for k in "RGBA"))
+        res[tag + "_max_error"] = round(worst, 6)
+        ok &= worst < 1e-3
+    return bool(ok)
+
+
 def test_alembic_export(res):
     """T-113: 'Export Alembic' on an ST_Roto node: an object with a main shape (frames 1-5) and a part shape that is
     collapsed (piece absent) on frame 3. Read back through USD: curve / mesh points equal st_roto.geomexport of the
@@ -2966,7 +3028,7 @@ TESTS = (test_export_animated_shape, test_st_roto_node_track_slice, test_repeate
          test_collaboration_ui, test_propagation_controls, test_roles_and_merge,
          test_matte_outputs, test_prompt_from_mask, test_model_manager,
          test_delivery_package, test_stereo_views, test_extra_channels, test_review_overlay_and_presets,
-         test_node_family, test_alembic_export, test_model_versions, test_edge_colour_and_chatter,
+         test_node_family, test_deep_node, test_alembic_export, test_model_versions, test_edge_colour_and_chatter,
          test_stereo_resume, test_multicam_cameras, test_crypto_shapes_and_propagation, test_directml_track,
          test_scene_cuts)
 

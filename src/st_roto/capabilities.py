@@ -255,10 +255,10 @@ def evaluate(f):
         out.append(_feature("Python node access", LIMITED, "%s: %d nodes per session (%s); ST-ROTO works as one node"
                             % (lim["label"], lim["python_nodes"], lim["python_nodes_source"]),
                             "save and reopen the script if Nuke reports the limit"))
-    out.append(_feature("C++ plug-ins (in-process inference, Deep)", AVAILABLE if lim["cpp_plugins"] else UNAVAILABLE,
+    out.append(_feature("C++ plug-ins (custom viewer drawing)", AVAILABLE if lim["cpp_plugins"] else UNAVAILABLE,
                         "%s %s C++ plug-ins (%s)" % (lim["label"], "loads" if lim["cpp_plugins"] else "does not load",
                                                      lim["plugins_source"]),
-                        "" if lim["cpp_plugins"] else "plug-in-capable licence (D-011)"))
+                        "" if lim["cpp_plugins"] else "not needed: AI, Deep and viewer clicks run in Python"))
     out.append(_feature("OCIO colour management", AVAILABLE if f.get("ocio") else LIMITED,
                         "script uses OCIO" if f.get("ocio") else "script uses Nuke's default colour management; AI "
                         "input colour 'auto' follows it"))

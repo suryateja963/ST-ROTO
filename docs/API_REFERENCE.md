@@ -4,9 +4,9 @@ Generated from the source by `tools/docs/build_api_reference.py` - do not edit b
 
 ## Contents
 
-* `st_roto`: [calibration](#st_rotocalibration), [cameras](#st_rotocameras), [capabilities](#st_rotocapabilities), [channels](#st_rotochannels), [chatter](#st_rotochatter), [colour](#st_rotocolour), [commands](#st_rotocommands), [delivery](#st_rotodelivery), [exr](#st_rotoexr), [frames](#st_rotoframes), [geometry](#st_rotogeometry), [geomexport](#st_rotogeomexport), [interchange](#st_rotointerchange), [jobs](#st_rotojobs), [leases](#st_rotoleases), [matte](#st_rotomatte), [metrics](#st_rotometrics), [model](#st_rotomodel), [persistence](#st_rotopersistence), [pieces](#st_rotopieces), [presets](#st_rotopresets), [prompts](#st_rotoprompts), [quality](#st_rotoquality), [runtime_choice](#st_rotoruntime_choice), [scenecut](#st_rotoscenecut), [signing](#st_rotosigning), [stereo](#st_rotostereo), [store](#st_rotostore), [sync](#st_rotosync), [views](#st_rotoviews)
+* `st_roto`: [calibration](#st_rotocalibration), [cameras](#st_rotocameras), [capabilities](#st_rotocapabilities), [channels](#st_rotochannels), [chatter](#st_rotochatter), [colour](#st_rotocolour), [commands](#st_rotocommands), [delivery](#st_rotodelivery), [exr](#st_rotoexr), [frames](#st_rotoframes), [geometry](#st_rotogeometry), [geomexport](#st_rotogeomexport), [interchange](#st_rotointerchange), [jobs](#st_rotojobs), [leases](#st_rotoleases), [matte](#st_rotomatte), [metrics](#st_rotometrics), [model](#st_rotomodel), [persistence](#st_rotopersistence), [pieces](#st_rotopieces), [presets](#st_rotopresets), [prompts](#st_rotoprompts), [quality](#st_rotoquality), [runtime_choice](#st_rotoruntime_choice), [scenecut](#st_rotoscenecut), [signing](#st_rotosigning), [stereo](#st_rotostereo), [store](#st_rotostore), [sync](#st_rotosync), [viewer_pick](#st_rotoviewer_pick), [views](#st_rotoviews)
 * `st_roto_ai`: [registry](#st_roto_airegistry), [resize](#st_roto_airesize), [runtime](#st_roto_airuntime), [sam2](#st_roto_aisam2), [spill](#st_roto_aispill), [vitmatte](#st_roto_aivitmatte)
-* `st_roto_nuke`: [alembic](#st_roto_nukealembic), [assist](#st_roto_nukeassist), [capabilities](#st_roto_nukecapabilities), [collab](#st_roto_nukecollab), [colour](#st_roto_nukecolour), [convention](#st_roto_nukeconvention), [family](#st_roto_nukefamily), [mattes](#st_roto_nukemattes), [model_panel](#st_roto_nukemodel_panel), [models_ui](#st_roto_nukemodels_ui), [node](#st_roto_nukenode), [packages](#st_roto_nukepackages), [panel](#st_roto_nukepanel), [pixels](#st_roto_nukepixels), [roto_export](#st_roto_nukeroto_export), [session](#st_roto_nukesession), [track](#st_roto_nuketrack)
+* `st_roto_nuke`: [alembic](#st_roto_nukealembic), [assist](#st_roto_nukeassist), [capabilities](#st_roto_nukecapabilities), [collab](#st_roto_nukecollab), [colour](#st_roto_nukecolour), [convention](#st_roto_nukeconvention), [family](#st_roto_nukefamily), [mattes](#st_roto_nukemattes), [model_panel](#st_roto_nukemodel_panel), [models_ui](#st_roto_nukemodels_ui), [node](#st_roto_nukenode), [packages](#st_roto_nukepackages), [panel](#st_roto_nukepanel), [pixels](#st_roto_nukepixels), [roto_export](#st_roto_nukeroto_export), [session](#st_roto_nukesession), [track](#st_roto_nuketrack), [viewer_clicks](#st_roto_nukeviewer_clicks)
 
 ## `st_roto` - Core: pure Python 3.7+ and numpy; no Nuke, Qt or ONNX Runtime
 
@@ -1527,6 +1527,28 @@ Operation-based replication between copies of a project — PROTOTYPE of docs/CO
   > as known); 'local': keep ours. The candidate row stays as a resolved tombstone (audit + idempotent sync).
 
 
+### st_roto.viewer_pick
+
+Viewer picks: Nuke's own colour sampler as a click / box prompt. Pure Python.
+
+Ctrl+click in Nuke's viewer fills the Viewer node's `colour_sample_bbox` knob, Ctrl+Shift+drag fills it with a region.
+The knob is relative to the image centre in units of HALF THE IMAGE WIDTH on both axes (y up), so the vertical value
+is scaled by the width times the pixel aspect (measured in Nuke 17.1, research/probes/2026-12-23_python_route). Turning it into pixels needs no C++ viewer overlay.
+
+* **`is_untouched(bbox)`**
+
+  > True if the knob holds Nuke's start value (or zeros): nothing is sampled.
+
+* **`to_pixels(bbox, width, height, pixel_aspect=1.0)`**
+
+  > colour_sample_bbox -> (x0, y0, x1, y1) in Nuke pixels (y up), corners ordered.
+
+* **`classify(bbox, width, height, pixel_aspect=1.0)`**
+
+  > -> {"kind": "point", "x", "y"} or {"kind": "box", "x0", "y0", "x1", "y1"} in canonical coordinates (y down).
+  > Raises ValueError if nothing was sampled or the sample lies outside the image.
+
+
 ### st_roto.views
 
 Read-only views of project state for UIs (object panel). Pure Python.
@@ -2069,7 +2091,9 @@ up, except the pixel Write of ST_RotoMatte when it renders (1 object, cached for
   input channel unchanged. Before the first render it passes its input through.
 * ST_RotoOutput (Output module): shape export (JSON + SVG), delivery package, project package and backup for a
   shot; passes its input through.
-Both name their shot explicitly (project file + shot = the ST_Roto node's source name), so they work anywhere in the
+* ST_RotoDeep (Deep module): applies a flat matte to a DEEP stream with Nuke's own Deep nodes, sample by sample
+  (keep / holdout, optionally only between two depths). It never flattens: sample count, depths and other channels stay.
+ST_RotoMatte and ST_RotoOutput name their shot explicitly (project file + shot = the ST_Roto node's source name), so they work anywhere in the
 script and validate it.
 
 * **`create_matte(source=None, project='', shot='')`**
@@ -2079,6 +2103,18 @@ script and validate it.
 * **`create_output(source=None, project='', shot='')`**
 
   > ST_RotoOutput node (Group + pasted pass-through: 2 Node objects).
+
+* **`create_deep(deep=None, matte=None)`**
+
+  > ST_RotoDeep node (Group + pasted inner graph: 2 Node objects). Input 0 = deep, input 1 = flat matte (alpha).
+
+* **`is_deep(node)`**
+
+  > True if the node's stream carries deep samples.
+
+* **`on_deep_check(group)`**
+
+  > Validate ST_RotoDeep's inputs (costs up to 2 Node objects). Returns True if they are usable.
 
 * **`on_check(group)`**
 
@@ -2096,7 +2132,8 @@ script and validate it.
 
 * **`create_from_selection(kind)`**
 
-  > Menu: a Matte / Output node below the selected node. From an ST_Roto node: its project and shot.
+  > Menu: a Matte / Output node below the selected node. From an ST_Roto node: its project and shot. A Deep node
+  > takes the selected deep stream and flat matte (either order).
 
 
 ### st_roto_nuke.mattes
@@ -2208,8 +2245,9 @@ Artist workflow (knob tab ST-ROTO):
   4. "Track" tracks every prompted object forward from its prompt frame, in one pass on a worker thread (each frame
      is rendered and encoded once); the result is stored in the project (AI provenance, ONE undo step) and
      synchronised into the Roto node without touching shapes edited there.
-Python viewer clicks are not used: Non-commercial cannot load C++ overlays and Nuke offers no supported Python
-mapping from viewer clicks to image coordinates; the XY knob handle is Nuke's native in-viewer point.
+Clicking directly in the viewer needs no C++ either: "Click include" / "Click exclude" turn Nuke's own colour sampler
+(Ctrl+click, Ctrl+Shift+drag for a box) into prompts (st_roto_nuke.viewer_clicks). Drawing custom graphics in the viewer
+is still not possible from Python.
 
 * **`default_matte_size()`**
 
@@ -2742,3 +2780,28 @@ actor "ai", so the protection rules (REQ-042) apply; a whole tracking pass is ON
   > The stereo run's meta (views, hero, objects, frames, settings, finished passes, derived prompts) or None.
 
 * **`write_stereo_checkpoint(directory, meta)`**
+
+### st_roto_nuke.viewer_clicks
+
+Click prompts directly in the viewer, in Python (no C++ overlay).
+
+Nuke's own colour sampler does the picking: Ctrl+click (or Ctrl+Shift+drag for a region) writes the Viewer node's
+`colour_sample_bbox` knob and fires knobChanged. While an ST_Roto node is armed ("Click include" / "Click exclude"), the
+sample becomes a prompt of that node: a click adds a point, a region sets the box. Measured in Nuke 17.1
+(research/probes/2026-12-23_python_route): one click fires the callback about four times, so a sample is taken once,
+after the mouse button is released and the knob has been quiet for SETTLE_MS. The knob is then put back to its
+untouched value: otherwise a click on the centre of the last sampled box only moves that box, and a click on the pixel
+that is already sampled changes nothing and fires no callback (both measured).
+
+nuke.thisNode() / thisKnob() inside the callback cost nothing of the Non-commercial 10-node budget. Arming lasts for
+the Nuke session only; nothing is stored in the script.
+
+* **`register()`**
+
+  > Listen to every Viewer (once per session).
+
+* **`arm(group, label)`**
+* **`disarm(group=None)`**
+* **`commit()`**
+
+  > Turn the pending sample into a prompt of the armed node. Returns the pick, or None.
