@@ -1,0 +1,79 @@
+{
+ "utc": "2026-12-22T215703Z",
+ "commit": "1d5c62a",
+ "steps": {
+  "defects": {
+   "ok": true,
+   "seconds": 0,
+   "detail": "19 defects, 2 open (DEF-009, DEF-012), 0 open release blockers",
+   "criteria": [
+    20
+   ]
+  },
+  "unit": {
+   "ok": true,
+   "seconds": 525.2,
+   "detail": ".....................................                                    [100%]",
+   "criteria": [
+    3,
+    6,
+    9,
+    10,
+    11,
+    13,
+    15,
+    17
+   ]
+  },
+  "nuke_headless": {
+   "ok": false,
+   "seconds": 802.6,
+   "detail": "47/48 pass; failed: test_review_flags_reverse",
+   "criteria": [
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ]
+  },
+  "gui": {
+   "ok": true,
+   "seconds": 128.4,
+   "detail": "gui_track_slice.py PASS; gui_viewer_clicks.py PASS; gui_ai_toggle.py PASS; gui_panel_collab.py PASS; gui_timeline.py PASS; gui_model_panel.py PASS; gui_review_overlay.py PASS; gui_model_versions.py PASS",
+   "criteria": [
+    2,
+    3,
+    4,
+    9,
+    13,
+    17
+   ]
+  },
+  "installer": {
+   "ok": true,
+   "seconds": 67.5,
+   "detail": "package ok; install ok; nuke_runs_installed_copy ok; uninstall ok; owner_setup_untouched ok",
+   "criteria": [
+    1,
+    2
+   ]
+  },
+  "offline": {
+   "ok": true,
+   "seconds": 12.0,
+   "detail": "Python network events 0; external connections seen 0 (Nuke's own; firewall rule D-040 blocks them)",
+   "criteria": [
+    12
+   ]
+  }
+ }
+}
