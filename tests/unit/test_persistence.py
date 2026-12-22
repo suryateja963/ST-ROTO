@@ -277,3 +277,47 @@ def test_backups_with_the_same_timestamp_never_overwrite(tmp_path, monkeypatch):
     ps.backup(p, keep=2)
     assert ps.list_backups(p) == [ps.list_backups(p)[0], paths[2]]               # rotated to the 2 newest
     s.close()
+
+
+# ------------------------------------------------------------------ DEF-015: names that mean something in a URI
+@pytest.mark.parametrize("folder", ["SC010 #2", "plates_50%25crop", "take%20A", "100% final", "r\u00e9glages", "a & b;c=d"])
+def test_project_in_any_folder_name_reopens_with_its_content(tmp_path, monkeypatch, folder):
+    """A project in 'SC010 #2' was taken for damaged when it was opened again: the good file was moved aside and the
+    artist got an empty project; backups failed for the same reason."""
+    from st_roto_nuke import session
+    monkeypatch.setenv("ST_ROTO_BACKUP_SECONDS", "0")
+    monkeypatch.setenv("ST_ROTO_KEY_DIR", str(tmp_path / "keys"))
+    d = tmp_path / folder; d.mkdir()
+    p = str(d / "shot #1.stroto")
+    store, bus = session.project(p)
+    try:
+        bus.execute({"op": "create_shot", "row": {"id": "S", "name": "hero"}})
+        assert ps.last_operation(p) == 1
+        assert ps.check(ps.backup(p))["ok"]
+        session.close(p)
+        store, _ = session.project(p)                                  # the next Nuke session
+        assert store.row("shots", "S")["name"] == "hero"
+        assert session.open_report(p)["recovery"]["action"] == "none" and session.report_text(p) == ""
+    finally:
+        session.close(p)
+    assert not [f for f in os.listdir(str(d)) if ".damaged." in f]
+
+
+@pytest.mark.skipif(os.name == "nt", reason="needs a //-path that is not a real server; same code path as UNC")
+def test_unc_style_path_opens(tmp_path):
+    p = str(tmp_path / "p.stroto")
+    _make(p)[0].close()
+    assert ps.check("/" + p)["ok"]                                    # '//tmp/...' was read as 'server tmp'
+
+
+def test_a_file_that_cannot_be_opened_is_not_treated_as_damaged(tmp_path, monkeypatch):
+    p = str(tmp_path / "p.stroto")
+    _make(p)[0].close()
+    before = open(p, "rb").read()
+
+    def locked(*a, **k):
+        raise ps.sqlite3.OperationalError("database is locked")
+    monkeypatch.setattr(ps, "_connect_ro", locked)
+    rep = ps.recover(p)
+    assert rep["action"] == "unreadable" and "locked" in rep["check"]["detail"]
+    assert open(p, "rb").read() == before and os.listdir(str(tmp_path)) == ["p.stroto"]

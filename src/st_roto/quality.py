@@ -9,11 +9,18 @@ from __future__ import annotations
 OBJECT_SCORE_MARGIN = 1.0      # |score| below this: the present/absent decision is fragile
 IOU_PRED_MIN = 0.7             # the model's own quality estimate of its mask
 AREA_JUMP = 0.35               # T-078: relative area change vs BOTH nearest present neighbours (SA-V: kept, see below)
+PART_DROP = 0.15               # DEF-012: area this far below the median of the frames around it ...
+PART_STEP = 0.20               # ... and the drop starts AND ends with a jump this big between two frames = part lost
+PART_WINDOW = 12               # frames looked at on each side (a loss longer than about this is not found)
+PART_MIN_NEIGHBOURS = 3
 LOST_MAX_GAP = 16              # absent runs up to this many frames (~0.7 s at 24 fps) are LOST (likely AI dropouts);
 # longer runs are usually real exits/occlusions: only their first and last frame get CHECK. Measured on SA-V (T-068,
 # research/probes/2026-11-16_calibration/RESULTS_sav.md): runs <= 4 samples at 6 fps were ~50 % real dropouts,
 # runs >= 9 samples only 12 %; flagging every absent frame put 57 % of all flags on frames where the object was gone.
 
+
+# PART_* : chosen on the owner's SHOT-118 and the SA-V subset together, no held-out set
+# (research/probes/2026-12-22_part_loss/RESULTS.md).
 
 LOST, CHECK = "lost", "check"
 # Measured on the synthetic shot (research/probes/2026-11-16_corrections/forward_reports.json): after an occlusion the
@@ -39,6 +46,43 @@ def area_jumps(areas: dict, threshold: float = None) -> dict:
     return out
 
 
+def part_losses(areas: dict) -> dict:
+    """{frame: relative loss} for frames where a PART of the object vanished for a while (DEF-012: the shape lost a
+    man's shirt and trousers on six frames in a row, which `area_jumps` cannot see: the frames in the middle of the
+    run look like their neighbours, and the drop was 27 %). A run of neighbouring frames is reported when each is
+    more than PART_DROP smaller than the median of the frames within PART_WINDOW, and the area jumps by more than
+    PART_STEP on the way in and on the way out. The first / last frame of the shot counts as such an edge if the
+    other edge is a real jump. Slow changes (walking in, turning, zooms) have no jump and are not reported."""
+    from statistics import median
+    fs = sorted(f for f, a in areas.items() if a and a > 0)
+    loss = {}
+    for f in fs:
+        near = [areas[g] for g in fs if g != f and abs(g - f) <= PART_WINDOW]
+        if len(near) >= PART_MIN_NEIGHBOURS:
+            d = 1.0 - areas[f] / float(median(near))
+            if d > PART_DROP:
+                loss[f] = d
+
+    def jump(i, j):                                          # None: outside the shot
+        if i < 0 or j >= len(fs):
+            return None
+        a, b = areas[fs[i]], areas[fs[j]]
+        return abs(a - b) / float(max(a, b)) > PART_STEP
+
+    out, i = {}, 0
+    while i < len(fs):
+        if fs[i] not in loss:
+            i += 1; continue
+        j = i
+        while j + 1 < len(fs) and fs[j + 1] in loss:
+            j += 1
+        edges = (jump(i - 1, i), jump(j, j + 1))
+        if True in edges and False not in edges:
+            out.update((f, round(loss[f], 3)) for f in fs[i:j + 1])
+        i = j + 1
+    return out
+
+
 def absent_runs(reports: list) -> list:
     """[(first_frame, last_frame, n_reports)] of consecutive absent reports (score <= 0) between present ones."""
     rs = sorted(reports, key=lambda r: r["frame"])
@@ -56,13 +100,16 @@ def absent_runs(reports: list) -> list:
     return runs
 
 
-def review_frames(reports: list, keyed_frames, areas: dict = None, lost_max_gap: int = None) -> list:
+def review_frames(reports: list, keyed_frames, areas: dict = None, lost_max_gap: int = None,
+                  own_frames=()) -> list:
     """reports: [{"frame", "object_score", "iou_pred"}], keyed_frames: frames that currently have a key,
-    areas: optional {frame: shape area} (AI frames). Returns [(frame, level, reason), ...] sorted by frame;
+    areas: optional {frame: shape area}; own_frames: frames keyed or corrected by the artist (never reported as a lost
+    part: the artist decided that shape). Returns [(frame, level, reason), ...] sorted by frame;
     level is LOST or CHECK. Absent runs longer than `lost_max_gap` reports (default LOST_MAX_GAP) flag only their
     first and last frame (CHECK): real footage objects leave and return."""
     gap = LOST_MAX_GAP if lost_max_gap is None else lost_max_gap
     jumps = area_jumps(areas) if areas else {}
+    parts = {f: d for f, d in part_losses(areas).items() if f not in set(own_frames)} if areas else {}
     keyed = set(keyed_frames)
     lost, edges = set(), {}
     for a, b, n in absent_runs(reports):
@@ -77,6 +124,9 @@ def review_frames(reports: list, keyed_frames, areas: dict = None, lost_max_gap:
         reasons, level = [], CHECK
         if f in lost:
             reasons.append("object lost between frames where it is visible"); level = LOST
+        if f in parts:
+            reasons.append("part of the object lost? shape %.0f%% smaller than on the frames around it" % (100 * parts[f]))
+            level = LOST
         if f in edges:
             reasons.append(edges[f])
         if s is not None and abs(s) < OBJECT_SCORE_MARGIN:

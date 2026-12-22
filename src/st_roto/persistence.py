@@ -44,12 +44,32 @@ def default_backup_dir(project_path: str) -> str:
 
 
 # ------------------------------------------------------------------------------------------------ integrity
+def _connect_ro(path: str):
+    """Read-only connection to an existing project. SQLite takes the read-only mode only through a file: URI, where
+    '#', '?' and '%25' in a folder or file name have special meanings, so the path is percent-encoded (DEF-015: such
+    projects were taken for damaged). A UNC path (//server/share/...) needs an empty authority: file:////server/..."""
+    p = path.replace("\\", "/")
+    if p.startswith("//"):
+        p = "//" + p
+    for c in "%?#":                                          # '%' first: the others are written with it
+        p = p.replace(c, "%%%02X" % ord(c))
+    return sqlite3.connect("file:%s?mode=ro" % p, uri=True)
+
+
+def _cannot_open(err) -> bool:
+    """True when SQLite could not get at the file (locked, no permission, drive gone): that says nothing about its
+    content. Damage is a DatabaseError that is not an OperationalError ('malformed', 'not a database'), a failed
+    integrity_check, or a file without the project's tables."""
+    return isinstance(err, sqlite3.OperationalError) and not str(err).startswith(("no such table", "no such column"))
+
+
 def check(path: str) -> dict:
-    """{"ok", "detail", "schema", "operations"} without modifying the file (read-only connection)."""
+    """{"ok", "detail", "schema", "operations"} without modifying the file (read-only connection); "unreadable": True
+    is added when the file could not be opened or read at all, so nothing is known about its content."""
     if not os.path.exists(path):
         return {"ok": False, "detail": "missing", "schema": None, "operations": None}
     try:
-        conn = sqlite3.connect("file:%s?mode=ro" % path.replace("\\", "/"), uri=True)
+        conn = _connect_ro(path)
         try:
             res = conn.execute("PRAGMA integrity_check").fetchall()
             ok = len(res) == 1 and res[0][0] == "ok"
@@ -63,11 +83,14 @@ def check(path: str) -> dict:
         finally:
             conn.close()
     except sqlite3.DatabaseError as e:
-        return {"ok": False, "detail": "%s: %s" % (type(e).__name__, e), "schema": None, "operations": None}
+        r = {"ok": False, "detail": "%s: %s" % (type(e).__name__, e), "schema": None, "operations": None}
+        if _cannot_open(e):
+            r["unreadable"] = True
+        return r
 
 
 def last_operation(path: str) -> int:
-    conn = sqlite3.connect("file:%s?mode=ro" % path.replace("\\", "/"), uri=True)
+    conn = _connect_ro(path)
     try:
         return int(conn.execute("SELECT COALESCE(MAX(seq), 0) FROM operations").fetchone()[0])
     finally:
@@ -80,7 +103,7 @@ def _snapshot(src_path: str, dst_path: str):
     tmp = dst_path + ".part"
     if os.path.exists(tmp):
         os.remove(tmp)
-    src = sqlite3.connect("file:%s?mode=ro" % src_path.replace("\\", "/"), uri=True)
+    src = _connect_ro(src_path)
     dst = sqlite3.connect(tmp)
     try:
         src.backup(dst)
@@ -245,10 +268,13 @@ class SessionMarker(object):
 
 def recover(project_path: str, backup_dir: str = None) -> dict:
     """If the project fails the integrity check: move it (and its -wal/-shm) aside as `.damaged.<stamp>` and
-    restore the newest backup that passes. Returns {"action": "none"|"restored"|"failed", ...}."""
+    restore the newest backup that passes. A file that could only not be OPENED is left exactly where it is
+    (DEF-015). Returns {"action": "none"|"unreadable"|"restored"|"failed", ...}."""
     c = check(project_path)
     if c["ok"]:
         return {"action": "none", "check": c}
+    if c.get("unreadable"):
+        return {"action": "unreadable", "check": c}
     stamp = _stamp()
     moved = []
     for suffix in ("", "-wal", "-shm"):
