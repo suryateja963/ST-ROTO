@@ -5,7 +5,7 @@ that failed badly (core IoU 0.71-0.72). It raises nothing on the other 19 object
 shots. Frame 20 is not flagged and should not be: it is right (0.96).
 
 Reproduce with `python research/probes/2026-12-22_part_loss/evaluate.py`. It uses only numbers already in git
-(T-068, T-082, T-126), so it needs no GPU, footage or Nuke. **The rule has not been run inside Nuke yet.**
+(T-068, T-082, T-126), so it needs no GPU, footage or Nuke. Runs inside Nuke: see Limits.
 
 ## Why the failure was missed
 
@@ -53,5 +53,9 @@ jump and stay silent. Frames the artist keyed or corrected are never reported. T
 * Chosen on the same data it is reported on; SHOT-118 is the only real case of this failure.
 * **Frame 0 of SHOT-118 is still not flagged.** Its shape is only 6 % smaller than on the frames after it, which is
   normal motion for an area rule. Core IoU there is 0.89.
+* **Something passing in front of the object gives false alarms.** The rule sees that the shape is smaller, not why. In
+  Nuke on the synthetic shot with a bar crossing the object (2026-12-22): Track flagged 22-24 although the matte was
+  right (IoU 0.983-0.992); the reverse re-track flagged 23 (really wrong, IoU 0.42) and 24 (right, 0.987). Kept as
+  *lost*: on SA-V such flags are as often badly wrong as the older *lost* flags (30 % against 28 %).
 * A loss longer than about 12 frames, a loss that starts or ends slowly, and one part swapped for another of the same
   size are not found.
