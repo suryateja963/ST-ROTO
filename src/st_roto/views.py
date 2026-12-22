@@ -16,14 +16,17 @@ def object_rows(store, shot_id: str) -> list:
 
 def review_for_object(store, object_id: str) -> list:
     """Frames of an object's shapes that the artist should review: [(frame, level, reason)]."""
+    from . import model as m
     from .quality import review_frames
     out = []
     shapes = store.shapes(object_id)
     areas = _object_areas(store, shapes)
+    keys = {s["id"]: store.keys(s["id"]) for s in shapes}
+    own = {k["frame"] for ks in keys.values() for k in ks if k["origin"] in (m.ARTIST_CREATED, m.ARTIST_MODIFIED_AI)}
     for s in shapes:
-        keyed = [k["frame"] for k in store.keys(s["id"])]
+        keyed = [k["frame"] for k in keys[s["id"]]]
         reps = store.reports(s["id"])
-        out += review_frames(reps, keyed, areas if reps else None)
+        out += review_frames(reps, keyed, areas if reps else None, own_frames=own)
     from .stereo import review_for_object as stereo_review          # T-109: corresponding objects in other views
     out += stereo_review(store, object_id)
     from . import channels as _channels                        # T-110: artist-selected extra channels

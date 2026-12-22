@@ -277,3 +277,78 @@ def test_backups_with_the_same_timestamp_never_overwrite(tmp_path, monkeypatch):
     ps.backup(p, keep=2)
     assert ps.list_backups(p) == [ps.list_backups(p)[0], paths[2]]               # rotated to the 2 newest
     s.close()
+
+
+# ------------------------------------------------------------------ network drives (audit fix 5)
+@pytest.mark.parametrize("path, network", [
+    ("\\\\server\\share\\p.stroto", True), ("//server/share/p.stroto", True), ("\\\\?\\UNC\\server\\share\\p", True),
+    ("Z:\\shots\\p.stroto", True), ("C:\\shots\\p.stroto", False), ("\\\\?\\C:\\shots\\p.stroto", False)])
+def test_network_paths_on_windows(path, network):
+    drive_type = {"Z:\\": 4, "C:\\": 3}.__getitem__                # 4 = DRIVE_REMOTE, 3 = DRIVE_FIXED
+    assert ps._is_network(path, windows=True, drive_type=drive_type) is network
+
+
+@pytest.mark.parametrize("path, network", [
+    ("/mnt/proj/a/p.stroto", True), ("/mnt/proj/local/p.stroto", False), ("/mnt/project2/p.stroto", False),
+    ("/mnt/my share/p.stroto", True), ("/home/a/p.stroto", False)])
+def test_network_mounts_on_linux(path, network):
+    mounts = ("/dev/sda1 / ext4 rw 0 0\nsrv:/proj /mnt/proj nfs4 rw 0 0\n/dev/sdb1 /mnt/proj/local xfs rw 0 0\n"
+              "//srv/x /mnt/my\\040share cifs rw 0 0\n")
+    assert ps._is_network(path, windows=False, mounts=mounts) is network
+
+
+def test_opening_a_project_on_a_network_drive_warns(tmp_path, monkeypatch):
+    from st_roto_nuke import session
+    monkeypatch.setenv("ST_ROTO_KEY_DIR", str(tmp_path / "keys"))
+    monkeypatch.setenv("ST_ROTO_BACKUP_SECONDS", "0")
+    for name, remote in (("local", False), ("remote", True)):
+        p = str(tmp_path / (name + ".stroto"))
+        if remote:
+            monkeypatch.setattr(ps, "on_network_drive", lambda path: True)
+        session.project(p)
+        try:
+            assert ("network drive" in session.report_text(p)) is remote
+        finally:
+            session.close(p)
+# ------------------------------------------------------------------ DEF-015: names that mean something in a URI
+@pytest.mark.parametrize("folder", ["SC010 #2", "plates_50%25crop", "take%20A", "100% final", "r\u00e9glages", "a & b;c=d"])
+def test_project_in_any_folder_name_reopens_with_its_content(tmp_path, monkeypatch, folder):
+    """A project in 'SC010 #2' was taken for damaged when it was opened again: the good file was moved aside and the
+    artist got an empty project; backups failed for the same reason."""
+    from st_roto_nuke import session
+    monkeypatch.setenv("ST_ROTO_BACKUP_SECONDS", "0")
+    monkeypatch.setenv("ST_ROTO_KEY_DIR", str(tmp_path / "keys"))
+    d = tmp_path / folder; d.mkdir()
+    p = str(d / "shot #1.stroto")
+    store, bus = session.project(p)
+    try:
+        bus.execute({"op": "create_shot", "row": {"id": "S", "name": "hero"}})
+        assert ps.last_operation(p) == 1
+        assert ps.check(ps.backup(p))["ok"]
+        session.close(p)
+        store, _ = session.project(p)                                  # the next Nuke session
+        assert store.row("shots", "S")["name"] == "hero"
+        assert session.open_report(p)["recovery"]["action"] == "none" and session.report_text(p) == ""
+    finally:
+        session.close(p)
+    assert not [f for f in os.listdir(str(d)) if ".damaged." in f]
+
+
+@pytest.mark.skipif(os.name == "nt", reason="needs a //-path that is not a real server; same code path as UNC")
+def test_unc_style_path_opens(tmp_path):
+    p = str(tmp_path / "p.stroto")
+    _make(p)[0].close()
+    assert ps.check("/" + p)["ok"]                                    # '//tmp/...' was read as 'server tmp'
+
+
+def test_a_file_that_cannot_be_opened_is_not_treated_as_damaged(tmp_path, monkeypatch):
+    p = str(tmp_path / "p.stroto")
+    _make(p)[0].close()
+    before = open(p, "rb").read()
+
+    def locked(*a, **k):
+        raise ps.sqlite3.OperationalError("database is locked")
+    monkeypatch.setattr(ps, "_connect_ro", locked)
+    rep = ps.recover(p)
+    assert rep["action"] == "unreadable" and "locked" in rep["check"]["detail"]
+    assert open(p, "rb").read() == before and os.listdir(str(tmp_path)) == ["p.stroto"]

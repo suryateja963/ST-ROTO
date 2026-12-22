@@ -104,6 +104,89 @@ def test_uninstall_removes_init_py_it_created(tmp_path):
     assert not os.path.exists(os.path.join(home, ".nuke", "init.py"))
 
 
+# ------------------------------------------------------------------ the artist's init.py (audit fix 4)
+ARTIST_FILES = {
+    "windows-1252": u"# r\u00e9glages studio\nimport nuke\nstudio = 1\n".encode("cp1252"),
+    "utf-8 bom + crlf": b"\xef\xbb\xbf" + u"# \u65e5\u672c\r\nimport nuke\r\n\r\n\r\n".encode("utf-8"),
+    "mixed line ends": b"a = 1\r\nb = 2\nc = 3\r\n",
+}
+
+
+def init_file(home, data=None):
+    p = os.path.join(home, ".nuke", "init.py")
+    if data is not None:
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        open(p, "wb").write(data)
+    return p
+
+
+@pytest.fixture
+def pkg(env):
+    return setup.build_package(fake_repo(str(env["tmp"] / "repo"), "1.0.0"), str(env["tmp"] / "p.zip"))["zip"]
+
+
+@pytest.mark.parametrize("kind", sorted(ARTIST_FILES))
+def test_init_py_comes_back_byte_for_byte(env, pkg, kind):
+    orig = ARTIST_FILES[kind]
+    p = init_file(env["home"], orig)
+    setup.install(pkg, env["base"], env["home"])
+    setup.install(pkg, env["base"], env["home"])                 # again: the block is replaced, not repeated
+    data = open(p, "rb").read()
+    assert data.startswith(orig) and data.count(b">>> ST-ROTO >>>") == 1
+    assert open(p + ".before-st-roto", "rb").read() == orig
+    setup.uninstall(env["base"], env["home"])
+    assert open(p, "rb").read() == orig and os.listdir(os.path.dirname(p)) == ["init.py"]
+
+
+def test_lines_added_after_the_block_survive(env, pkg):
+    p = init_file(env["home"], b"a = 1\n")
+    setup.install(pkg, env["base"], env["home"])
+    open(p, "ab").write(b"\n\nb = 2\n")
+    setup.install(pkg, env["base"], env["home"])
+    setup.uninstall(env["base"], env["home"])
+    assert open(p, "rb").read() == b"a = 1\n\n\nb = 2\n"
+    assert open(p + ".before-st-roto", "rb").read() == b"a = 1\n"   # differs from the file now: kept
+
+
+@pytest.mark.parametrize("data, says", [
+    (b"a = 1\n# >>> ST-ROTO >>>\nimport nuke\nb = 2\n", "damaged ST-ROTO block"),
+    (b"a = 1\n# <<< ST-ROTO <<<\nb = 2\n", "damaged ST-ROTO block"),
+    (u"import nuke\n".encode("utf-16"), "UTF-16")])
+def test_an_init_py_that_cannot_be_changed_safely_stops_the_install(env, pkg, data, says):
+    p = init_file(env["home"], data)
+    with pytest.raises(ValueError, match=says):
+        setup.install(pkg, env["base"], env["home"])
+    assert open(p, "rb").read() == data and not os.path.exists(env["base"])
+    assert setup.status(env["base"], env["home"])["registered_in_nuke"] is None      # status still works
+
+
+def test_a_failed_write_leaves_the_old_init_py(env, monkeypatch):
+    p = init_file(env["home"], b"import studio\n" * 50)
+
+    def full(*a):
+        raise OSError("disk full")
+    monkeypatch.setattr(setup.os, "replace", full)
+    with pytest.raises(OSError):
+        setup.register(env["home"], "C:/x/nuke_plugin")
+    assert open(p, "rb").read() == b"import studio\n" * 50
+    assert not os.path.exists(p + ".st-roto-part")
+
+
+def test_the_block_runs_whatever_the_folder_name_and_file_encoding(env):
+    p = init_file(env["home"], b"# -*- coding: cp1252 -*-\n# \xe9\n")
+    folder = u"C:/Users/Jos\u00e9 O'Neil/\u65e5\u672c/nuke_plugin"
+    setup.register(env["home"], folder)
+    assert setup.registered_plugin(env["home"]) == folder
+    seen = []
+    fake = type(sys)("nuke"); fake.pluginAddPath = seen.append
+    old = sys.modules.get("nuke"); sys.modules["nuke"] = fake
+    try:
+        exec(compile(open(p, "rb").read(), p, "exec"), {})
+    finally:
+        sys.modules.pop("nuke") if old is None else sys.modules.update(nuke=old)
+    assert seen == [folder]
+
+
 # ------------------------------------------------------------------ model packages (release 0.1.0, D-046)
 def big_model(repo, name="sam2.1-hiera-large", data=b"large" * 20):
     """A separately shipped model in the fake checkout + the export manifest the version expects for it."""
@@ -191,3 +274,47 @@ def test_upgrade_carries_separately_installed_models(env):
     r = setup.install(setup.build_package(r3, str(env["tmp"] / "3.zip"))["zip"], env["base"], env["home"])
     assert r["models_carried_over"] == []
     assert name not in setup.status(env["base"], env["home"])["models"]
+
+
+# ------------------------------------------------------------------ DEF-016: same version installed again
+def test_reinstall_of_the_same_version_keeps_the_separate_model(env):
+    repo = fake_repo(str(env["tmp"] / "repo"), "0.1.0")
+    name = big_model(repo)
+    pkg = setup.build_package(repo, str(env["tmp"] / "p.zip"))["zip"]          # no model package next to it
+    m = setup.build_model_package(repo, name, str(env["tmp"] / "large.zip"))["zip"]
+    setup.install(pkg, env["base"], env["home"])
+    setup.install_model(m, env["base"])
+    r = setup.install(pkg, env["base"], env["home"])
+    assert r["models_carried_over"] == [name] and r["models_not_carried_over"] == []
+    assert setup.status(env["base"], env["home"])["models"] == [name, "sam2.1-hiera-tiny"]
+    v = setup.verify(env["base"])                                             # still covered by verify / repair
+    assert v["bad"] == [] and v["files"] == len(json.load(open(os.path.join(r["path"], setup.MANIFEST)))["files"])
+    assert not [d for d in os.listdir(env["base"]) if d.endswith(".installing")]
+
+
+def test_reinstall_reports_a_damaged_model_it_leaves_behind(env):
+    repo = fake_repo(str(env["tmp"] / "repo"), "0.1.0")
+    name = big_model(repo)
+    pkg = setup.build_package(repo, str(env["tmp"] / "p.zip"))["zip"]
+    setup.install(pkg, env["base"], env["home"])
+    setup.install_model(setup.build_model_package(repo, name, str(env["tmp"] / "large.zip"))["zip"], env["base"])
+    open(os.path.join(env["base"], "0.1.0", "models", "onnx", name, "video", "vencoder.onnx"), "wb").write(b"broken")
+    r = setup.install(pkg, env["base"], env["home"])
+    assert r["models_carried_over"] == [] and r["models_not_carried_over"] == [name]
+    assert setup.verify(env["base"])["bad"] == []
+
+
+def test_reinstall_that_fails_while_copying_the_model_keeps_the_old_install(env, monkeypatch):
+    repo = fake_repo(str(env["tmp"] / "repo"), "0.1.0")
+    name = big_model(repo)
+    pkg = setup.build_package(repo, str(env["tmp"] / "p.zip"))["zip"]
+    setup.install(pkg, env["base"], env["home"])
+    setup.install_model(setup.build_model_package(repo, name, str(env["tmp"] / "large.zip"))["zip"], env["base"])
+
+    def full(*a, **k):
+        raise OSError("no space left")
+    monkeypatch.setattr(setup.shutil, "copytree", full)
+    with pytest.raises(OSError):
+        setup.install(pkg, env["base"], env["home"])
+    assert setup.status(env["base"], env["home"])["models"] == [name, "sam2.1-hiera-tiny"]
+    assert setup.verify(env["base"])["bad"] == []

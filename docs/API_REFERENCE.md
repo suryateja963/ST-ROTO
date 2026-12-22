@@ -697,7 +697,7 @@ where they were made (their evidence is in the payload; T-084 signatures make it
 
 ### st_roto.matte
 
-Model-free soft edges for a hard shape (matting step 1, docs/RESEARCH_2026-11-16_MATTING.md). Pure numpy.
+Model-free soft edges for a hard shape (matting step 1, docs/RESEARCH_2026-11-16_MATTING.md). numpy + OpenCV.
 
 `refine_alpha(rgb, mask)`: the shape's hard mask decides what is surely inside / outside; only a band of
 `band` pixels around its edge becomes soft, computed with the colour guided filter (He, Sun, Tang, "Guided Image
@@ -706,16 +706,17 @@ pixel or two, and partially covered pixels get partial alpha. This is an algorit
 licence decision (OQ-22). It does NOT recover individual hair strands far outside the shape; that needs a learned
 matting model plugged into the same mask -> band -> alpha pipeline.
 
-Works on a crop around the edge, so cost scales with the object's outline, not the frame size.
+Works on tiles along the edge, so cost scales with the length of the object's outline, not the frame size.
 
 * **`box_sum(x, r)`**
 
-  > Sum over a (2r+1)x(2r+1) window (clipped at the borders), via an integral image. x: (H, W[, C]).
+  > Sum over a (2r+1)x(2r+1) window (clipped at the borders). x: (H, W[, C]) -> float64.
 
 * **`box_mean(x, r)`**
 * **`guided_filter(guide, src, r=4, eps=0.001)`**
 
-  > Colour guided filter. guide (H, W, 3) float, src (H, W) float -> (H, W) float64.
+  > Colour guided filter. guide (H, W, 3) float, src (H, W) float -> (H, W) float64. The 3x3 system of each pixel
+  > is solved in closed form (symmetric matrix, cofactors): several times faster than np.linalg.solve (DEF-014).
 
 * **`edge_band(mask, band)`**
 
@@ -734,7 +735,7 @@ Works on a crop around the edge, so cost scales with the object's outline, not t
   > Hard mask (bool H x W) of all shapes of an object at `frame` (union), exact pixel-centre rasterisation of
   > the stored splines. -> (mask, {shape name: how}) — see key_points_at.
 
-* **`refine_alpha(rgb, mask, band=3, radius=8, eps=0.0001, margin=4)`**
+* **`refine_alpha(rgb, mask, band=3, radius=8, eps=0.0001)`**
 
   > Hard mask + plate -> soft alpha (H, W) float32 in [0, 1]. Outside the edge band alpha equals the mask.
   >
@@ -906,9 +907,16 @@ What is already safe without this module: every edit is ONE SQLite transaction i
 Model weights are never packaged (they are referenced by id; D-008).
 
 * **`default_backup_dir(project_path)`**
+* **`on_network_drive(path)`**
+
+  > True when `path` is on a network drive: a UNC path (\\server\share), a mapped Windows drive letter, or a
+  > network mount on Linux. SQLite's WAL mode needs all users of a file on one computer, and file locking is
+  > unreliable on many network drives, so a project there can be damaged. False when it cannot be told (macOS).
+
 * **`check(path)`**
 
-  > {"ok", "detail", "schema", "operations"} without modifying the file (read-only connection).
+  > {"ok", "detail", "schema", "operations"} without modifying the file (read-only connection); "unreadable": True
+  > is added when the file could not be opened or read at all, so nothing is known about its content.
 
 * **`last_operation(path)`**
 * **`backup(project_path, backup_dir=None, keep=20, reason='auto')`**
@@ -942,7 +950,8 @@ Model weights are never packaged (they are referenced by id; D-008).
 * **`recover(project_path, backup_dir=None)`**
 
   > If the project fails the integrity check: move it (and its -wal/-shm) aside as `.damaged.<stamp>` and
-  > restore the newest backup that passes. Returns {"action": "none"|"restored"|"failed", ...}.
+  > restore the newest backup that passes. A file that could only not be OPENED is left exactly where it is
+  > (DEF-015). Returns {"action": "none"|"unreadable"|"restored"|"failed", ...}.
 
 * **`pack(project_path, zip_path, include_dirs=('_mattes', '_export'), include_sources=False, tool_version='', scripts=())`**
 
@@ -1158,14 +1167,24 @@ and 1.09). They must be calibrated on real footage by the benchmark programme be
   > that have an area (> 0). Catches confidently wrong frames the model's own scores miss (T-078: the synthetic
   > split frame, score 8.0, predicted IoU 0.98, true IoU 0.42). Uncalibrated: CHECK level only.
 
+* **`part_losses(areas)`**
+
+  > {frame: relative loss} for frames where a PART of the object vanished for a while (DEF-012: the shape lost a
+  > man's shirt and trousers on six frames in a row, which `area_jumps` cannot see: the frames in the middle of the
+  > run look like their neighbours, and the drop was 27 %). A run of neighbouring frames is reported when each is
+  > more than PART_DROP smaller than the median of the frames within PART_WINDOW, and the area jumps by more than
+  > PART_STEP on the way in and on the way out. The first / last frame of the shot counts as such an edge if the
+  > other edge is a real jump. Slow changes (walking in, turning, zooms) have no jump and are not reported.
+
 * **`absent_runs(reports)`**
 
   > [(first_frame, last_frame, n_reports)] of consecutive absent reports (score <= 0) between present ones.
 
-* **`review_frames(reports, keyed_frames, areas=None, lost_max_gap=None)`**
+* **`review_frames(reports, keyed_frames, areas=None, lost_max_gap=None, own_frames=())`**
 
   > reports: [{"frame", "object_score", "iou_pred"}], keyed_frames: frames that currently have a key,
-  > areas: optional {frame: shape area} (AI frames). Returns [(frame, level, reason), ...] sorted by frame;
+  > areas: optional {frame: shape area}; own_frames: frames keyed or corrected by the artist (never reported as a lost
+  > part: the artist decided that shape). Returns [(frame, level, reason), ...] sorted by frame;
   > level is LOST or CHECK. Absent runs longer than `lost_max_gap` reports (default LOST_MAX_GAP) flag only their
   > first and last frame (CHECK): real footage objects leave and return.
 
@@ -2626,7 +2645,7 @@ Keeping the bus alive keeps undo/redo history across panel actions and Track run
 
 Opening a project also (T-071): marks it as open (`<project>.session.json`), detects an unclean previous session
 (crash / power loss), checks integrity, restores the newest valid backup if the file is damaged (the damaged file
-is kept), and starts automatic backups (every ST_ROTO_BACKUP_SECONDS, default 300 s, only after changes; a final
+is kept), notes when the project is on a network drive, and starts automatic backups (every ST_ROTO_BACKUP_SECONDS, default 300 s, only after changes; a final
 backup when Nuke exits). What happened is in `open_report(path)` and shown in the node status by the caller.
 
 * **`project(path)`**
