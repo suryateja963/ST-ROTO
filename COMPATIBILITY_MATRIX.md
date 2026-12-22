@@ -1,6 +1,6 @@
 # Compatibility Matrix
 
-First issue 2026-11-15; updated 2026-11-18 (release 0.1.0). **ST-ROTO is tested only on Nuke 17.1v3 Non-commercial, Windows 11, NVIDIA RTX 5060 Laptop** (unit, 45 headless Nuke and 7 GUI tests; `docs/ACCEPTANCE.md`). Every other row is unverified. The only entries other than "Not yet tested" are those fixed by Foundry's published edition restrictions.
+First issue 2026-11-15; updated 2026-12-22. **ST-ROTO is tested only on Nuke 17.1v3 Non-commercial, Windows 11, on one laptop** (NVIDIA RTX 5060 and its integrated Intel UHD GPU; dated runs in `docs/acceptance/`). Every other row is unverified. The other entries that are not "Not yet tested" are fixed by Foundry's published edition restrictions.
 
 Status vocabulary (§5.1): Fully supported · Supported with limitations · Experimental · Unsupported · Not yet tested.
 
@@ -12,7 +12,7 @@ Status vocabulary (§5.1): Fully supported · Supported with limitations · Expe
 | NukeX | Not yet tested | Not yet tested | |
 | Nuke Studio | Not yet tested | Not yet tested | |
 | Nuke Indie | Unsupported (by Foundry restriction) | Not yet tested; limited by the 10-node Python cap | Foundry edition table |
-| Nuke Non-commercial | Unsupported (by Foundry restriction) | Not yet tested; limited by the 10-node Python cap | Foundry support article and edition table |
+| Nuke Non-commercial | Unsupported (by Foundry restriction) | **Supported with limitations** on 17.1v3 only: 10-node Python cap, renders up to 1920x1080 | runs in `docs/acceptance/`; Foundry support article and edition table |
 
 ## By version (commercial editions)
 
@@ -23,7 +23,7 @@ Status vocabulary (§5.1): Fully supported · Supported with limitations · Expe
 | 15.x | Not yet tested | |
 | 16.x | Not yet tested | NDK guide names Visual Studio 2022 |
 | 17.0 | Not yet tested | CUDA 12.8 or later; VFX Reference Platform CY2025; Python 3.11.7 documented |
-| 17.1 | Not yet tested (ST-ROTO). Installed on dev machine as 17.1v3 Non-commercial | Python 3.11.11, PySide6 6.5.3 / Qt 6, CUDA runtime 12.8, cuDNN 9.7.1, bundled libtorch, MSVC v143, ABI `DDImage_ABI_17_1_1` [M] |
+| 17.1 | Not yet tested on a commercial edition. **Non-commercial 17.1v3: supported with limitations** (table above) | Python 3.11.11, PySide6 6.5.3 / Qt 6, CUDA runtime 12.8, cuDNN 9.7.1, bundled libtorch, MSVC v143, ABI `DDImage_ABI_17_1_1` [M] |
 
 ## Runtime facts measured on Nuke 17.1v3 (not ST-ROTO support claims)
 
@@ -37,11 +37,12 @@ Status vocabulary (§5.1): Fully supported · Supported with limitations · Expe
 
 | Target | Status |
 |---|---|
-| NVIDIA RTX 5060 Laptop, 8 GB (development machine) | Not yet tested (driver 621.24, CUDA UMD 13.5 measured) |
+| NVIDIA RTX 5060 Laptop, 8 GB (development machine) | **Tested** with CUDA and with DirectML (T-116; driver 621.24) |
 | Other NVIDIA | Not yet tested |
 | AMD GPU | Not yet tested |
-| Intel GPU | Not yet tested |
-| CPU only | Not yet tested |
+| Intel UHD, integrated (same laptop) | **Tested** with DirectML, about 6 s per frame (T-116) |
+| Intel Arc | Not yet tested |
+| CPU only | Fallback **tested** on the same laptop (automated out-of-memory test, T-092); slow. A computer without a GPU: not yet tested |
 
 
 ## Measured 2026-11-16 (T-038)

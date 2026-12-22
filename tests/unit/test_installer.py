@@ -3,6 +3,7 @@ temporary folders (base and home are always temporary: the real %USERPROFILE%\\.
 import io
 import json
 import os
+import shutil
 import sys
 import zipfile
 
@@ -16,11 +17,20 @@ def fake_repo(root, version, extra=b""):
     for rel, data in (("src/st_roto/__init__.py", b"# core\n" + extra), ("nuke_plugin/init.py", b"# plugin\n"),
                       ("nuke_plugin/menu.py", b"# menu\n"), ("models/manifests/m.json", b"{}"),
                       ("models/onnx/sam2.1-hiera-tiny/video/x.onnx", b"onnx" * 10), ("LICENSE", b"Apache-2.0"),
+                      ("NOTICE", b"notice"), ("docs/MANUAL.md", b"# manual\n"), ("docs/INSTALL.md", b"# install\n"),
+                      (".tools/nuke-py311/onnxruntime_gpu-1.dist-info/METADATA", b"m"),
+                      (".tools/nuke-py311/numpy-2.dist-info/METADATA", b"m"),
+                      (".tools/nuke-py311/opencv_python_headless-5.dist-info/METADATA", b"m"),
+                      (".tools/nuke-py311/OpenEXR-3.dist-info/METADATA", b"m"),
+                      (".tools/nuke-py311-dml/onnxruntime_directml-1.dist-info/METADATA", b"m"),
                       ("src/st_roto/__pycache__/junk.pyc", b"junk")):
         p = os.path.join(root, rel)
         os.makedirs(os.path.dirname(p), exist_ok=True)
         open(p, "wb").write(data)
     open(os.path.join(root, "VERSION"), "w").write(version)
+    tiny = os.path.join(root, "models", "onnx", "sam2.1-hiera-tiny", "video", "x.onnx")
+    exp = {"files": {"video/x.onnx": {"bytes": os.path.getsize(tiny), "sha256": setup.sha256(tiny)}}}
+    open(os.path.join(root, "models", "manifests", "sam2.1-hiera-tiny.exports.json"), "w").write(json.dumps(exp))
     return root
 
 
@@ -40,6 +50,35 @@ def test_package_contents_and_models_choice(env):
     assert not any("__pycache__" in n for n in names)
     r0 = setup.build_package(repo, str(env["tmp"] / "p0.zip"), models="none")
     assert not any("models/onnx" in n for n in zipfile.ZipFile(r0["zip"]).namelist())
+
+
+@pytest.mark.parametrize("remove, says", [
+    (".tools/nuke-py311", "nuke-py311 is missing"), (".tools/nuke-py311-dml", "onnxruntime_directml is missing"),
+    (".tools/nuke-py311/numpy-2.dist-info", "numpy is missing"), ("docs/MANUAL.md", "MANUAL.md is missing"),
+    ("NOTICE", "NOTICE is missing"), ("models/onnx/sam2.1-hiera-tiny/video/x.onnx", "sam2.1-hiera-tiny .* missing"),
+    ("VERSION", "VERSION is missing")])
+def test_an_incomplete_checkout_builds_no_package(env, remove, says):
+    repo = fake_repo(str(env["tmp"] / "repo"), "1.0.0")
+    p = os.path.join(repo, *remove.split("/"))
+    shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
+    out = str(env["tmp"] / "p.zip")
+    with pytest.raises(ValueError, match=says):
+        setup.build_package(repo, out)
+    assert not os.path.exists(out)
+
+
+def test_an_incomplete_or_changed_model_builds_no_package(env):
+    repo = fake_repo(str(env["tmp"] / "repo"), "1.0.0")
+    name = big_model(repo)
+    open(os.path.join(repo, "models", "onnx", name, "video", "vencoder.onnx"), "wb").write(b"half")
+    with pytest.raises(ValueError, match="another checksum"):
+        setup.build_model_package(repo, name, str(env["tmp"] / "m.zip"))
+    assert not os.path.exists(str(env["tmp"] / "m.zip"))
+
+
+def test_the_menu_offers_the_newest_package():
+    names = ["ST-ROTO-0.10.0.zip", "ST-ROTO-0.2.0.zip", "ST-ROTO-0.9.1.zip"]
+    assert sorted(names, key=setup._version_key)[-1] == "ST-ROTO-0.10.0.zip"
 
 
 def test_install_registers_without_touching_other_lines(env):

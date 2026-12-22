@@ -14,6 +14,7 @@ The download contains Python packages built for **Python 3.11 on 64-bit Windows*
 | 17.0 | 3.11 | untested; expected to work (same Python and CUDA 12) |
 | 16.x | 3.11 | untested; the Python matches, but CUDA in 16 is documented as 11.8+, so the CUDA runtime may fall back to the CPU. DirectML doesn't depend on Nuke's CUDA. |
 | 15.x and older | 3.10 / 3.9 / 3.7 | **not supported by this package**. The AI packages won't load. The core code is written to run on Python 3.7, but the Nuke adapter has not been tried there. |
+| any, on Windows 10 | – | untested. Foundry lists only [Windows 11](https://support.foundry.com/hc/en-us/articles/5871292793874) for Nuke 17.1. |
 | macOS, Linux | – | not supported (Windows-only packages and installer) |
 
 | Edition | What to expect |
@@ -29,7 +30,7 @@ Also note **Foundry's Non-commercial licence**: it forbids professional or busin
 | GPU | Runtime ST-ROTO uses | Notes |
 |---|---|---|
 | NVIDIA with a driver for CUDA 12 | CUDA (fastest) | tracking about 0.35 s/frame (tiny) or 0.55 s/frame (large) at 720p on an RTX 5060 Laptop |
-| AMD, Intel, other DirectX 12 GPU | DirectML (automatic when no NVIDIA driver is found) | **from the release after 0.1.0**. Measured: the same shapes as CUDA; about 6 s/frame on an integrated Intel UHD. AMD untested. |
+| AMD, Intel, other DirectX 12 GPU | DirectML (automatic when no NVIDIA driver is found) | **ST-ROTO 0.2.0 or later**. Measured: the same shapes as CUDA; about 6 s/frame on an integrated Intel UHD. AMD untested. |
 | none | CPU | works, but much slower |
 
 GPU memory for a track: tiny needs about 3.7 GB with CUDA (2.6 GB with DirectML); large about 6.8 GB (4.3 GB). System RAM: 16 GB was used in testing. Disk: about 1.2 GB for the program and the tiny model, plus 2.0 GB for the large model and 0.1 GB for ViTMatte.
@@ -72,7 +73,7 @@ Run `ST-ROTO-Setup.exe` again, from the folder holding the packages:
 
 | Choice | Effect |
 |---|---|
-| **1** install / upgrade | Installs the newer `ST-ROTO-<version>.zip` (and any model packages) as a new version and switches Nuke to it. The previous version is kept. Models you installed separately are carried over when the new version expects exactly the same files; installing the same version again keeps them too. |
+| **1** install / upgrade | Installs the newer `ST-ROTO-<version>.zip` (and any model packages) as a new version and switches Nuke to it. The previous version is kept. With several ST-ROTO packages in the folder, the newest is used. Models you installed separately are carried over when the new version expects exactly the same files; installing the same version again keeps them too. |
 | **2** repair | Re-checks every installed file and re-copies the damaged or missing ones from the package (and from the model packages next to it). |
 | **3** roll back | Switches Nuke back to the previously active version. |
 | **4** uninstall | Removes ST-ROTO's files and only its block in `init.py`. An `init.py` that contained nothing else is removed. `init.py.before-st-roto` is removed only if your `init.py` is back to that state. Your projects, mattes and presets are not touched. |

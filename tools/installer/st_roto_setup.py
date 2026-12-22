@@ -31,8 +31,8 @@ import hashlib
 import io
 import json
 import os
+import re
 import shutil
-import subprocess
 import sys
 import tempfile
 import zipfile
@@ -41,7 +41,10 @@ APP = "ST-ROTO"
 BEGIN, END = "# >>> ST-ROTO >>>", "# <<< ST-ROTO <<<"
 PAYLOAD = ("src", "nuke_plugin", os.path.join(".tools", "nuke-py311"), os.path.join(".tools", "nuke-py311-dml"),
            os.path.join("models", "manifests"),
-           "LICENSE", "NOTICE", "VERSION", os.path.join("docs", "USER_GUIDE_v0.md"))
+           "LICENSE", "NOTICE", "VERSION", os.path.join("docs", "MANUAL.md"), os.path.join("docs", "INSTALL.md"))
+# Python packages (their *.dist-info folders) each runtime folder must hold for Nuke
+RUNTIME_PACKAGES = {".tools/nuke-py311": ("onnxruntime_gpu", "numpy", "opencv_python_headless", "openexr"),
+                    ".tools/nuke-py311-dml": ("onnxruntime_directml",)}
 MODEL_SETS = {"none": (), "tiny": ("sam2.1-hiera-tiny",),
               "all": ("sam2.1-hiera-tiny", "sam2.1-hiera-large", "vitmatte-small-composition-1k")}
 SKIP_DIRS = {"__pycache__", ".git"}
@@ -92,21 +95,50 @@ def payload_files(root, models="tiny"):
     return sorted(set(f.replace("\\", "/") for f in files))
 
 
+def missing_parts(root, models="tiny"):
+    """What a complete package of <root> lacks, as readable lines ([] = complete): folders and files of the payload,
+    Python packages of the two runtimes, model files (against the version's export manifest, by checksum)."""
+    lacks = ["%s is missing or empty" % rel.replace("\\", "/") for rel in PAYLOAD
+             if not any(os.path.getsize(os.path.join(root, f)) for f in _walk(root, rel))]
+    for rel, names in sorted(RUNTIME_PACKAGES.items()):
+        d = os.path.join(root, rel)
+        have = [f.lower() for f in os.listdir(d)] if os.path.isdir(d) else []
+        lacks += ["%s: package %s is missing" % (rel, n) for n in names
+                  if not any(f.startswith(n + "-") and f.endswith(".dist-info") for f in have)]
+    for name in MODEL_SETS[models]:
+        try:
+            _check_model_files(root, name, _model_entries(root, name))
+        except ValueError as e:
+            lacks.append(str(e))
+    return lacks
+
+
+def _model_entries(root, name):
+    out = {}
+    for rel in _walk(root, os.path.join("models", "onnx", name)):
+        p = os.path.join(root, rel)
+        out[rel.replace("\\", "/")] = {"bytes": os.path.getsize(p), "sha256": sha256(p)}
+    return out
+
+
 def version_of(root):
     v = os.path.join(root, "VERSION")
-    if os.path.exists(v):
-        return io.open(v, encoding="utf-8").read().strip()
-    try:
-        sha = subprocess.check_output(["git", "-C", root, "rev-parse", "--short", "HEAD"],
-                                      stderr=subprocess.DEVNULL).decode().strip()
-        return "0.1.0-dev+" + sha
-    except (OSError, subprocess.CalledProcessError):
-        return "0.1.0-dev"
+    if not os.path.exists(v):
+        raise ValueError("no VERSION file in %s" % root)
+    return io.open(v, encoding="utf-8").read().strip()
+
+
+def _version_key(name):
+    """Sorts file names by the numbers in them: ST-ROTO-0.9.0.zip before ST-ROTO-0.10.0.zip."""
+    return [int(n) for n in re.findall(r"\d+", name)]
 
 
 # ------------------------------------------------------------------------------------------------ package
 def build_package(repo, out_zip, models="tiny"):
     """Offline package: payload/<files>, PACKAGE_MANIFEST.json (version, files with size + SHA-256), this script."""
+    lacks = missing_parts(repo, models)
+    if lacks:
+        raise ValueError("incomplete, no package built:\n  " + "\n  ".join(lacks))
     files = payload_files(repo, models)
     entries = {f: {"bytes": os.path.getsize(os.path.join(repo, f)), "sha256": sha256(os.path.join(repo, f))}
                for f in files}
@@ -130,9 +162,9 @@ def build_model_package(repo, name, out_zip):
     d = os.path.join("models", "onnx", name)
     if not os.path.isdir(os.path.join(repo, d)):
         raise ValueError("model %s is not exported in %s" % (name, repo))
-    files = sorted(f.replace("\\", "/") for f in _walk(repo, d))
-    entries = {f: {"bytes": os.path.getsize(os.path.join(repo, f)), "sha256": sha256(os.path.join(repo, f))}
-               for f in files}
+    entries = _model_entries(repo, name)
+    _check_model_files(repo, name, entries)                  # complete, and what this version expects
+    files = sorted(entries)
     man = {"app": APP, "kind": "model", "model": name, "built_utc": _now(), "files": entries}
     tmp = out_zip + ".part"
     with zipfile.ZipFile(tmp, "w", zipfile.ZIP_STORED, allowZip64=True) as z:
@@ -244,11 +276,7 @@ def _carry_models(od, nd):
         if name.endswith(".copying") or os.path.isdir(os.path.join(nd, "models", "onnx", name)):
             continue
         pre = "models/onnx/%s/" % name
-        entries = {}
-        for rel in _walk(od, os.path.join("models", "onnx", name)):
-            rel = rel.replace("\\", "/")
-            p = os.path.join(od, rel)
-            entries[rel] = {"bytes": os.path.getsize(p), "sha256": sha256(p)}
+        entries = _model_entries(od, name)
         try:
             _check_model_files(nd, name, entries)
         except ValueError:                                   # not what the new version expects: leave it behind
@@ -606,8 +634,8 @@ def _here():
 def interactive():
     """Double-clicked ST-ROTO-Setup.exe (no arguments): a small text menu using the package zip next to it."""
     here = _here()
-    zips = sorted(f for f in os.listdir(here) if f.startswith("ST-ROTO-") and f.endswith(".zip")
-                  and not f.startswith(MODEL_PREFIX))
+    zips = sorted((f for f in os.listdir(here) if f.startswith("ST-ROTO-") and f.endswith(".zip")
+                  and not f.startswith(MODEL_PREFIX)), key=_version_key)
     pkg = os.path.join(here, zips[-1]) if zips else None
     models = model_packages_near(here)
     print("ST-ROTO setup (offline, no administrator rights)\n")

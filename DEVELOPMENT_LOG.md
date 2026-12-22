@@ -558,3 +558,7 @@ Work done in a cloud container: unit tests only, nothing run in Nuke. DEF-015: `
 ## 2026-12-22 - T-128 audit fixes 4-6: init.py, network drives, 4K mattes
 
 `init.py` is now edited as bytes and checked before anything is installed; the audit had shown an install stopping half-way on a Windows-1252 file and an empty `init.py` after a failed write. Projects on network drives give a warning; the journal mode was not changed. Guided mattes: 17.1 s -> 0.8 s per 4096x2160 frame in the filter, 17.4 -> 1.4 s for a whole matte frame incl. EXR (synthetic plate, 4-core Linux machine), largest alpha difference 6e-8. The same tests against the old source: 22 fail. Not done: nothing was run in Nuke, with the built .exe or on a real network share.
+
+## 2026-12-22 - T-129 release 0.2.0 preparation
+
+One version number (`VERSION`; `pyproject.toml`, `st_roto.__version__`, the setup and the node read it). Corrected: README and manual (seven real shots were tested), compatibility matrix (17.1 NC and the RTX 5060 were listed as untested), defect counts in ACCEPTANCE.md, the licence register's bill-of-materials line, Windows 10 (Foundry lists only Windows 11 for 17.1). `package` refuses incomplete checkouts. Not done in this step: no release was built or published, nothing was run in Nuke.

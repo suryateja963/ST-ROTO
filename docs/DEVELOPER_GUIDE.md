@@ -173,12 +173,12 @@ The bus enforces the protection rules (REQ-042):
    - Old nodes may lack new knobs, so check `name in group.knobs()`.
    - AI-only knobs go into `AI_KNOBS`.
 6. **Add tests:** unit tests, plus a headless Nuke test for anything that touches Nuke.
-7. **Update the user guide and manual, and the registers** (TASK_BOARD, REQUIREMENTS, DECISION/RISK when relevant, DEVELOPMENT_LOG including your own mistakes).
+7. **Update the manual, and the registers** (TASK_BOARD, REQUIREMENTS, DECISION/RISK when relevant, DEVELOPMENT_LOG including your own mistakes).
 8. **Commit** only through `tools/dev/commit_checked.ps1 -MessageFile <file>`. It refuses commits that contain personal data. Push, then check CI with `gh run list --limit 1`.
 
 ## 6. Releases
 
-1. Bump `VERSION`.
+1. Bump `VERSION`, the only place the number is written. Unit tests check that the manual and `docs/releases/<v>.md` name the same version.
 2. Build:
    ```
    .venv\Scripts\python.exe -I tools\installer\st_roto_setup.py package --out dist\release\ST-ROTO-<v>.zip --models tiny
@@ -186,6 +186,8 @@ The bus enforces the protection rules (REQ-042):
    .venv\Scripts\python.exe -I tools\installer\st_roto_setup.py package-model --model vitmatte-small-composition-1k --out dist\release\ST-ROTO-model-vitmatte-small-composition-1k.zip
    .venv\Scripts\python.exe -I tools\installer\build_exe.py      (then copy dist\ST-ROTO-Setup.exe to dist\release)
    ```
+   `package` and `package-model` stop with a list of what is missing if a folder, a Python package or a model file is absent or changed.
+
    Model zips are stored, not compressed. GitHub accepts at most 2 GiB per file, and the large model is 2,045,556,195 bytes.
 3. Test the built files with the built exe in temporary folders, as in `research/probes/2026-11-18_release`: install, Nuke loads the installed copy, models verify, track, uninstall.
 4. Write `docs/releases/<v>.md` with the SHA-256 of each file. Keep `NOTICE` complete for every bundled third-party component.
