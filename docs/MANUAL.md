@@ -44,7 +44,7 @@ ST-ROTO tracks objects through a shot with AI (SAM 2.1) and turns them into **na
 | **Shape** | An object's animated spline. The **main shape** is named after the object. If the object splits into pieces (for example when something passes in front of it), extra **part shapes** (`hero_part2`) appear, and they are invisible on frames where that piece doesn't exist. |
 | **Key** | The shape on one frame. Every key records where it came from: **AI**, **artist** (drawn by you), **artist-modified AI**, or **imported**. |
 | **Prompt** | What you give the AI so it knows what to track: clicks, a box, or a rough mask, on one frame. |
-| **Review flags** | Frames where the AI was unsure. **REVIEW lost** means the object, or a part of it, was not found (fix these). **check** means the result is uncertain (glance at these). |
+| **Review flags** | Frames where the AI was unsure. **REVIEW lost** means the object, or a part of it, was not found (fix these). A frame where something passes in front of the object can also be marked lost although the shape is right: look, and leave it if it is. **check** means the result is uncertain (glance at these). |
 
 Two rules hold everywhere:
 - **Your work wins.** ST-ROTO never overwrites or deletes a key you drew or edited. A shape you changed directly in Roto is reported as "NOT updated (edited in Roto)" rather than replaced.
