@@ -13,7 +13,9 @@ up, except the pixel Write of ST_RotoMatte when it renders (1 object, cached for
   input channel unchanged. Before the first render it passes its input through.
 * ST_RotoOutput (Output module): shape export (JSON + SVG), delivery package, project package and backup for a
   shot; passes its input through.
-Both name their shot explicitly (project file + shot = the ST_Roto node's source name), so they work anywhere in the
+* ST_RotoDeep (Deep module): applies a flat matte to a DEEP stream with Nuke's own Deep nodes, sample by sample
+  (keep / holdout, optionally only between two depths). It never flattens: sample count, depths and other channels stay.
+ST_RotoMatte and ST_RotoOutput name their shot explicitly (project file + shot = the ST_Roto node's source name), so they work anywhere in the
 script and validate it.
 """
 from __future__ import annotations
@@ -24,7 +26,8 @@ import tempfile
 import nuke
 
 KIND_KNOB = "stroto_kind"
-MATTE, OUTPUT = "matte", "output"
+MATTE, OUTPUT, DEEP = "matte", "output", "deep"
+DEEP_OPS = ["keep inside matte", "hold out matte"]
 
 # Inner graph of ST_RotoMatte (.nk paste syntax). Stack rule (measured): a node with 'inputs 2' takes input 0 from
 # the top of the stack, input 1 from below it.
@@ -91,6 +94,71 @@ version 17.1 v3
 Input {
  inputs 0
  name Input1
+}
+Output {
+ name Output1
+}
+"""
+
+
+# Inner graph of ST_RotoDeep, measured in research/probes/2026-12-23_python_route: DeepRecolor writes the flat matte
+# into every sample, DeepExpression multiplies by it. DeepRecolor scales by the sample's alpha, so the true alpha is
+# first saved in st_deep.o and alpha set to 1 while the matte is carried. The helper channels end as 0.
+DEEP_INNER = """set cut_paste_input [stack 0]
+version 17.1 v3
+add_layer {st_deep st_deep.m st_deep.o}
+Input {
+ inputs 0
+ name matte
+ number 1
+}
+Expression {
+ temp_name0 m
+ temp_expr0 "clamp(a, 0, 1)"
+ channel0 none
+ channel1 {st_deep.o}
+ expr1 1
+ channel2 {st_deep.m}
+ expr2 "parent.stroto_deep_op ? 1-m : m"
+ channel3 alpha
+ expr3 1
+ name STROTO_matte_to_deep
+}
+set Nm [stack 0]
+push $Nm
+Input {
+ inputs 0
+ name deep
+}
+DeepRecolor {
+ inputs 2
+ channels {st_deep.o}
+ name STROTO_save_alpha
+}
+DeepExpression {
+ chans0 rgba
+ chans1 none
+ rgba.alpha 1
+ name STROTO_alpha_one
+}
+DeepRecolor {
+ inputs 2
+ channels {st_deep.m}
+ name STROTO_carry_matte
+}
+DeepExpression {
+ chans0 rgba
+ chans1 none
+ chans2 st_deep
+ temp_name0 w
+ temp_expr0 "parent.stroto_use_range == 0 || (deep.front >= parent.stroto_near && deep.back <= parent.stroto_far) ? st_deep.m : 1"
+ rgba.red "rgba.red * w"
+ rgba.green "rgba.green * w"
+ rgba.blue "rgba.blue * w"
+ rgba.alpha "st_deep.o * w"
+ st_deep.m 0
+ st_deep.o 0
+ name STROTO_apply
 }
 Output {
  name Output1
@@ -210,6 +278,71 @@ def create_output(source=None, project: str = "", shot: str = ""):
     if source is not None:
         g.setInput(0, source)
     return g
+
+
+def create_deep(deep=None, matte=None):
+    """ST_RotoDeep node (Group + pasted inner graph: 2 Node objects). Input 0 = deep, input 1 = flat matte (alpha)."""
+    g = nuke.nodes.Group(name="ST_RotoDeep1")
+    g.addKnob(nuke.Tab_Knob("stroto_tab", "ST-ROTO Deep"))
+    k = nuke.String_Knob(KIND_KNOB, "kind", DEEP)
+    k.setVisible(False)
+    g.addKnob(k)
+    op = nuke.Enumeration_Knob("stroto_deep_op", "operation", DEEP_OPS)
+    op.setTooltip("keep inside matte: every deep sample is multiplied by the matte's alpha. hold out matte: by 1 - "
+                  "alpha. The output stays deep: no sample is removed, depths and other channels are unchanged. On "
+                  "soft edges with several samples per pixel the flattened result is a little more opaque than the "
+                  "flat image times the matte, because each sample is scaled on its own.")
+    g.addKnob(op)
+    ur = nuke.Boolean_Knob("stroto_use_range", "only between depths")
+    ur.setTooltip("Change only samples that lie completely between near and far; the others stay as they are. A "
+                  "volumetric sample that is only partly inside is not split and stays unchanged.")
+    ur.setFlag(nuke.STARTLINE)
+    g.addKnob(ur)
+    for name, label, val in (("stroto_near", "near", 0.0), ("stroto_far", "far", 1000.0)):
+        d = nuke.Double_Knob(name, label)
+        d.setValue(val)
+        d.setTooltip("In the deep image's own depth units.")
+        g.addKnob(d)
+    _btn(g, "stroto_check", "Check inputs", "f.on_deep_check(nuke.thisNode())",
+         tip="Checks that input 'deep' is a deep stream, input 'matte' is flat and has an alpha, and that sizes match.")
+    g.addKnob(nuke.Text_Knob("stroto_status", "status", "connect 'deep' and 'matte', then Check inputs"))
+    _paste_inner(g, DEEP_INNER)
+    if deep is not None:
+        g.setInput(0, deep)
+    if matte is not None:
+        g.setInput(1, matte)
+    return g
+
+
+def is_deep(node):
+    """True if the node's stream carries deep samples."""
+    return any(c.startswith("deep.") for c in node.channels())
+
+
+def on_deep_check(group):
+    """Validate ST_RotoDeep's inputs (costs up to 2 Node objects). Returns True if they are usable."""
+    try:
+        d, m = group.input(0), group.input(1)
+        if d is None or m is None:
+            raise ValueError("connect input '%s'" % ("deep" if d is None else "matte"))
+        if not is_deep(d):
+            raise ValueError("input 'deep' (%s) is not a deep stream" % d.name())
+        if is_deep(m):
+            raise ValueError("input 'matte' (%s) is deep; connect a flat matte such as ST_Roto or ST_RotoMatte" % m.name())
+        if "rgba.alpha" not in m.channels():
+            raise ValueError("input 'matte' (%s) has no alpha" % m.name())
+        if (d.width(), d.height()) != (m.width(), m.height()):
+            raise ValueError("sizes differ: deep %dx%d, matte %dx%d" % (d.width(), d.height(), m.width(), m.height()))
+        near, far = group["stroto_near"].value(), group["stroto_far"].value()
+        if group["stroto_use_range"].value() and near > far:
+            raise ValueError("near (%g) is behind far (%g)" % (near, far))
+    except ValueError as e:
+        _status(group, "error: %s" % e)
+        return False
+    _status(group, "ok: %s by the alpha of %s%s; the output stays deep" % (
+        group["stroto_deep_op"].value(), m.name(),
+        ", samples from depth %g to %g only" % (near, far) if group["stroto_use_range"].value() else ""))
+    return True
 
 
 # ------------------------------------------------------------------------------------------------ handlers
@@ -385,7 +518,14 @@ def on_output(group, what: str):
 
 
 def create_from_selection(kind: str):
-    """Menu: a Matte / Output node below the selected node. From an ST_Roto node: its project and shot."""
+    """Menu: a Matte / Output node below the selected node. From an ST_Roto node: its project and shot. A Deep node
+    takes the selected deep stream and flat matte (either order)."""
+    if kind == DEEP:
+        sel = nuke.selectedNodes()[:2]
+        g = create_deep(next((s for s in sel if is_deep(s)), None), next((s for s in sel if not is_deep(s)), None))
+        if len(sel) == 2:
+            on_deep_check(g)
+        return g
     try:
         sel = nuke.selectedNode()
     except ValueError:
