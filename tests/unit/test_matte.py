@@ -44,6 +44,40 @@ def test_soft_edge_improves_and_stays_hard_away_from_edge():
     assert a.dtype == np.float32 and a.min() >= 0 and a.max() <= 1
 
 
+def reference_filter(I, p, r, eps):
+    """The guided filter as published: brute-force windows and np.linalg.solve."""
+    def mean(x):
+        y = np.empty_like(x)
+        for i in range(x.shape[0]):
+            for j in range(x.shape[1]):
+                y[i, j] = x[max(0, i - r):i + r + 1, max(0, j - r):j + r + 1].mean((0, 1))
+        return y
+    mI, mp = mean(I), mean(p)
+    cov = mean(I * p[..., None]) - mI * mp[..., None]
+    var = mean(I[..., :, None] * I[..., None, :]) - mI[..., :, None] * mI[..., None, :] + eps * np.eye(3)
+    a = np.linalg.solve(var, cov[..., None])[..., 0]
+    return (mean(a) * I).sum(-1) + mean(mp - (a * mI).sum(-1))
+
+
+def test_guided_filter_equals_the_published_formula():
+    rng = np.random.default_rng(5)
+    I, p = rng.random((30, 37, 3)), (rng.random((30, 37)) > 0.5).astype(float)
+    for r, eps in ((4, 1e-3), (8, 1e-4), (2, 1e-6), (20, 1e-4)):          # 20: window larger than the image
+        assert np.abs(guided_filter(I, p, r, eps) - reference_filter(I, p, r, eps)).max() < 1e-8
+
+
+def test_tiles_give_the_same_matte_as_one_pass(monkeypatch):
+    from st_roto import matte
+    mask = D < 0
+    mask[:, :12] = True                                       # an edge that touches the image border
+    img = composite(np.clip(0.5 - D / 3.0, 0, 1), 3)
+    monkeypatch.setattr(matte, "EDGE_TILE", 10 ** 6)
+    whole = refine_alpha(img, mask, band=5, radius=8)
+    for tile in (17, 64):
+        monkeypatch.setattr(matte, "EDGE_TILE", tile)
+        assert np.abs(refine_alpha(img, mask, band=5, radius=8) - whole).max() < 1e-6
+
+
 def test_motion_blur_edge_improves():
     k = np.ones(11) / 11
     A = np.apply_along_axis(lambda r: np.convolve(r, k, mode="same"), 1, (D < 0).astype(float))

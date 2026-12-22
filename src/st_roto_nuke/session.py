@@ -3,7 +3,7 @@ Keeping the bus alive keeps undo/redo history across panel actions and Track run
 
 Opening a project also (T-071): marks it as open (`<project>.session.json`), detects an unclean previous session
 (crash / power loss), checks integrity, restores the newest valid backup if the file is damaged (the damaged file
-is kept), and starts automatic backups (every ST_ROTO_BACKUP_SECONDS, default 300 s, only after changes; a final
+is kept), notes when the project is on a network drive, and starts automatic backups (every ST_ROTO_BACKUP_SECONDS, default 300 s, only after changes; a final
 backup when Nuke exits). What happened is in `open_report(path)` and shown in the node status by the caller.
 """
 from __future__ import annotations
@@ -26,7 +26,8 @@ def _key(path):
 def project(path: str):
     key = _key(path)
     if key not in _PROJECTS:
-        report = {"previous_session": None, "recovery": None, "backup_on_open": None}
+        report = {"previous_session": None, "recovery": None, "backup_on_open": None,
+                  "network_drive": persistence.on_network_drive(path)}
         marker = persistence.SessionMarker(path)
         prev = marker.acquire({"app": "nuke"})
         report["previous_session"] = prev
@@ -81,6 +82,9 @@ def report_text(path: str) -> str:
         notes.append("WARNING: the project file could not be checked and was left untouched (%s)" % rec["check"]["detail"])
     elif rec.get("action") == "failed":
         notes.append("project file is damaged and no valid backup was found (%s)" % rec["check"]["detail"])
+    if r.get("network_drive"):
+        notes.append("WARNING: this project is on a network drive, where it can be damaged. Keep it on a local disk "
+                     "and share it as a project package")
     return "; ".join(n for n in notes if n)
 
 

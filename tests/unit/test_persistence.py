@@ -279,6 +279,37 @@ def test_backups_with_the_same_timestamp_never_overwrite(tmp_path, monkeypatch):
     s.close()
 
 
+# ------------------------------------------------------------------ network drives (audit fix 5)
+@pytest.mark.parametrize("path, network", [
+    ("\\\\server\\share\\p.stroto", True), ("//server/share/p.stroto", True), ("\\\\?\\UNC\\server\\share\\p", True),
+    ("Z:\\shots\\p.stroto", True), ("C:\\shots\\p.stroto", False), ("\\\\?\\C:\\shots\\p.stroto", False)])
+def test_network_paths_on_windows(path, network):
+    drive_type = {"Z:\\": 4, "C:\\": 3}.__getitem__                # 4 = DRIVE_REMOTE, 3 = DRIVE_FIXED
+    assert ps._is_network(path, windows=True, drive_type=drive_type) is network
+
+
+@pytest.mark.parametrize("path, network", [
+    ("/mnt/proj/a/p.stroto", True), ("/mnt/proj/local/p.stroto", False), ("/mnt/project2/p.stroto", False),
+    ("/mnt/my share/p.stroto", True), ("/home/a/p.stroto", False)])
+def test_network_mounts_on_linux(path, network):
+    mounts = ("/dev/sda1 / ext4 rw 0 0\nsrv:/proj /mnt/proj nfs4 rw 0 0\n/dev/sdb1 /mnt/proj/local xfs rw 0 0\n"
+              "//srv/x /mnt/my\\040share cifs rw 0 0\n")
+    assert ps._is_network(path, windows=False, mounts=mounts) is network
+
+
+def test_opening_a_project_on_a_network_drive_warns(tmp_path, monkeypatch):
+    from st_roto_nuke import session
+    monkeypatch.setenv("ST_ROTO_KEY_DIR", str(tmp_path / "keys"))
+    monkeypatch.setenv("ST_ROTO_BACKUP_SECONDS", "0")
+    for name, remote in (("local", False), ("remote", True)):
+        p = str(tmp_path / (name + ".stroto"))
+        if remote:
+            monkeypatch.setattr(ps, "on_network_drive", lambda path: True)
+        session.project(p)
+        try:
+            assert ("network drive" in session.report_text(p)) is remote
+        finally:
+            session.close(p)
 # ------------------------------------------------------------------ DEF-015: names that mean something in a URI
 @pytest.mark.parametrize("folder", ["SC010 #2", "plates_50%25crop", "take%20A", "100% final", "r\u00e9glages", "a & b;c=d"])
 def test_project_in_any_folder_name_reopens_with_its_content(tmp_path, monkeypatch, folder):

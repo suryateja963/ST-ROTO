@@ -697,7 +697,7 @@ where they were made (their evidence is in the payload; T-084 signatures make it
 
 ### st_roto.matte
 
-Model-free soft edges for a hard shape (matting step 1, docs/RESEARCH_2026-11-16_MATTING.md). Pure numpy.
+Model-free soft edges for a hard shape (matting step 1, docs/RESEARCH_2026-11-16_MATTING.md). numpy + OpenCV.
 
 `refine_alpha(rgb, mask)`: the shape's hard mask decides what is surely inside / outside; only a band of
 `band` pixels around its edge becomes soft, computed with the colour guided filter (He, Sun, Tang, "Guided Image
@@ -706,16 +706,17 @@ pixel or two, and partially covered pixels get partial alpha. This is an algorit
 licence decision (OQ-22). It does NOT recover individual hair strands far outside the shape; that needs a learned
 matting model plugged into the same mask -> band -> alpha pipeline.
 
-Works on a crop around the edge, so cost scales with the object's outline, not the frame size.
+Works on tiles along the edge, so cost scales with the length of the object's outline, not the frame size.
 
 * **`box_sum(x, r)`**
 
-  > Sum over a (2r+1)x(2r+1) window (clipped at the borders), via an integral image. x: (H, W[, C]).
+  > Sum over a (2r+1)x(2r+1) window (clipped at the borders). x: (H, W[, C]) -> float64.
 
 * **`box_mean(x, r)`**
 * **`guided_filter(guide, src, r=4, eps=0.001)`**
 
-  > Colour guided filter. guide (H, W, 3) float, src (H, W) float -> (H, W) float64.
+  > Colour guided filter. guide (H, W, 3) float, src (H, W) float -> (H, W) float64. The 3x3 system of each pixel
+  > is solved in closed form (symmetric matrix, cofactors): several times faster than np.linalg.solve (DEF-014).
 
 * **`edge_band(mask, band)`**
 
@@ -734,7 +735,7 @@ Works on a crop around the edge, so cost scales with the object's outline, not t
   > Hard mask (bool H x W) of all shapes of an object at `frame` (union), exact pixel-centre rasterisation of
   > the stored splines. -> (mask, {shape name: how}) — see key_points_at.
 
-* **`refine_alpha(rgb, mask, band=3, radius=8, eps=0.0001, margin=4)`**
+* **`refine_alpha(rgb, mask, band=3, radius=8, eps=0.0001)`**
 
   > Hard mask + plate -> soft alpha (H, W) float32 in [0, 1]. Outside the edge band alpha equals the mask.
   >
@@ -906,6 +907,12 @@ What is already safe without this module: every edit is ONE SQLite transaction i
 Model weights are never packaged (they are referenced by id; D-008).
 
 * **`default_backup_dir(project_path)`**
+* **`on_network_drive(path)`**
+
+  > True when `path` is on a network drive: a UNC path (\\server\share), a mapped Windows drive letter, or a
+  > network mount on Linux. SQLite's WAL mode needs all users of a file on one computer, and file locking is
+  > unreliable on many network drives, so a project there can be damaged. False when it cannot be told (macOS).
+
 * **`check(path)`**
 
   > {"ok", "detail", "schema", "operations"} without modifying the file (read-only connection); "unreadable": True
@@ -2604,7 +2611,7 @@ Keeping the bus alive keeps undo/redo history across panel actions and Track run
 
 Opening a project also (T-071): marks it as open (`<project>.session.json`), detects an unclean previous session
 (crash / power loss), checks integrity, restores the newest valid backup if the file is damaged (the damaged file
-is kept), and starts automatic backups (every ST_ROTO_BACKUP_SECONDS, default 300 s, only after changes; a final
+is kept), notes when the project is on a network drive, and starts automatic backups (every ST_ROTO_BACKUP_SECONDS, default 300 s, only after changes; a final
 backup when Nuke exits). What happened is in `open_report(path)` and shown in the node status by the caller.
 
 * **`project(path)`**

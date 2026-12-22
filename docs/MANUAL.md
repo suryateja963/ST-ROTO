@@ -259,6 +259,7 @@ If a Nuke Read node still has the previous mattes open, Windows won't let ST-ROT
 - **Automatic backups** run every 5 minutes while you work (only after changes; set `ST_ROTO_BACKUP_SECONDS` to change the interval) and when Nuke exits. They go to `<project>_backups/`. **Back up now** makes one immediately.
 - **Crash recovery.** If Nuke crashed or the project file is damaged, the status says so the next time the project opens. A damaged file is kept as `.damaged.<time>` and the newest good backup is restored. A file that only cannot be opened (locked, drive not connected) is left untouched and the status says so.
 - **An empty project after reopening (version 0.1.0).** 0.1.0 wrongly set projects aside when the folder or file name held `#` or a code such as `%20`. Your work is in the `.damaged.<time>` file next to the project: close Nuke, move the empty project file away and rename the `.damaged.` file back to `<project>.stroto`. In 0.1.0, also move it to a folder without those characters.
+- **Keep the project file on a local disk.** On a network drive (`\\server\share` or a mapped drive letter) a project can be damaged, above all when two computers open it. The status warns you when a project is on one. Plates and mattes can stay on the server. To hand a project to someone else, use **Package project**. Network mounts on macOS are not recognised.
 - **Package project** writes a portable zip next to the project. It contains the project, mattes, exports, your saved Nuke script and a checksummed manifest, but no model weights.
 - **Unpacking on another machine.** Use **ST-ROTO › Unpack project package…** (main menu):
   1. ST-ROTO verifies the checksums.
@@ -415,6 +416,7 @@ Sharing a project between machines is not in the UI yet: it's a tested prototype
 | The object jumps to something else after a cut | Check *scene cuts* (**Detect cuts**) and keep *stop at scene cuts* on. |
 | A shape wasn't updated after Re-track | You edited it in Roto, so it's protected ("NOT updated (edited in Roto)"). Press **Save Roto edits to project**, then re-track. |
 | "frame N is locked" | Press **Unlock range** for that frame first. |
+| "this project is on a network drive" | Save the project on a local disk and share it as a project package (section 14). |
 | White alpha on a plate that already had alpha | The node was made before *replace input alpha* existed: recreate it. |
 | Mattes went to `…_v002` | The previous files were open in a Read node. That's expected; point your Read at the new folder. |
 | Windows SmartScreen warns about the setup | The setup isn't code-signed yet: choose **More info › Run anyway**. |
