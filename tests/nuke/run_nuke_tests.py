@@ -2518,7 +2518,8 @@ def test_deep_node(res):
             order = np.argsort(z)
             out[x] = (z[order], {c: np.asarray(ch[c][20, x], dtype=float)[order] for c in "RGBA"})
         return out
-    src = {"R": [0.4, 0], "G": [0.1, 0.2], "B": [0, 0.3], "A": [0.5, 0.5]}
+    # DeepFromImage multiplies the colour by alpha (measured): Constant 0.4 at alpha 0.5 -> sample 0.2
+    src = {"R": [0.2, 0], "G": [0.05, 0.1], "B": [0, 0.15], "A": [0.5, 0.5]}
     # weights per sample at matte 0 / 0.5 / 1
     cases = {"keep": (0, False, {10: (0, 0), 48: (.5, .5), 80: (1, 1)}),
              "holdout": (1, False, {10: (1, 1), 48: (.5, .5), 80: (0, 0)}),

@@ -131,7 +131,7 @@ Measured on 51 real benchmark shots (SA-V):
 - **Click exclude** switches to exclude points.
 - **Stop clicking** ends it. Until then every colour sample you take in the viewer becomes a prompt.
 
-This uses Nuke's own colour sampler, so the sample marker shows where you clicked. The image in the viewer must have the same proportions as the node's plate.
+This uses Nuke's own colour sampler, so while clicking is on, the viewer's sampled colour readout clears after each click. The **point** handle moves to where you clicked. The image in the viewer must have the same proportions as the node's plate.
 
 **Rough masks.** Instead of clicks you can give a rough mask:
 

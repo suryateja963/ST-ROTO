@@ -20,6 +20,7 @@ NUKE = r"C:\Program Files\Nuke17.1v3\Nuke17.1.exe"
 NUKE_PY = r"C:\Program Files\Nuke17.1v3\python.exe"
 GUI_PROBES = [  # (script, result json) - interactive Nuke, each exits by itself
     ("tests/nuke/gui_track_slice.py", "tests/nuke/out/gui_track_slice.json"),
+    ("tests/nuke/gui_viewer_clicks.py", "tests/nuke/out/gui_viewer_clicks.json"),
     ("research/probes/2026-11-17_ai_off/gui_ai_toggle.py", "research/probes/2026-11-17_ai_off/result_gui_ai_toggle.json"),
     ("research/probes/2026-11-17_collab_ui/gui_panel_collab.py",
      "research/probes/2026-11-17_collab_ui/result_gui_panel_collab.json"),

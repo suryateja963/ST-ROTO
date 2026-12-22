@@ -1535,6 +1535,10 @@ Ctrl+click in Nuke's viewer fills the Viewer node's `colour_sample_bbox` knob, C
 The knob is relative to the image centre in units of HALF THE IMAGE WIDTH on both axes (y up), so the vertical value
 is scaled by the width times the pixel aspect (measured in Nuke 17.1, research/probes/2026-12-23_python_route). Turning it into pixels needs no C++ viewer overlay.
 
+* **`is_untouched(bbox)`**
+
+  > True if the knob holds Nuke's start value (or zeros): nothing is sampled.
+
 * **`to_pixels(bbox, width, height, pixel_aspect=1.0)`**
 
   > colour_sample_bbox -> (x0, y0, x1, y1) in Nuke pixels (y up), corners ordered.
@@ -2785,7 +2789,9 @@ Nuke's own colour sampler does the picking: Ctrl+click (or Ctrl+Shift+drag for a
 `colour_sample_bbox` knob and fires knobChanged. While an ST_Roto node is armed ("Click include" / "Click exclude"), the
 sample becomes a prompt of that node: a click adds a point, a region sets the box. Measured in Nuke 17.1
 (research/probes/2026-12-23_python_route): one click fires the callback about four times, so a sample is taken once,
-after the mouse button is released and the knob has been quiet for SETTLE_MS.
+after the mouse button is released and the knob has been quiet for SETTLE_MS. The knob is then put back to its
+untouched value: otherwise a click on the centre of the last sampled box only moves that box, and a click on the pixel
+that is already sampled changes nothing and fires no callback (both measured).
 
 nuke.thisNode() / thisKnob() inside the callback cost nothing of the Non-commercial 10-node budget. Arming lasts for
 the Nuke session only; nothing is stored in the script.
