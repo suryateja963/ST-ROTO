@@ -41,6 +41,9 @@ by an artist (3, 4), AMD/Intel GPUs (14).
   (two backups within one ~2 ms Windows clock tick overwrote each other); fixed in T-104.
 - `docs/acceptance/run_2026-11-17T150622Z.md`: all steps PASS (unit; 34/34 headless Nuke; 5/5 GUI; installer end
   to end with the owner's set-up untouched; offline: 0 Python network events, 0 external connections).
+- `docs/acceptance/run_2026-12-22T215703Z.md` (commit 1d5c62a): FAILED on 1 of 48 headless Nuke tests
+  (`test_review_flags_reverse`: the new part-loss rule flags two frames under the occluder, one rightly, one wrongly;
+  test expectation corrected in T-131); every other step PASS.
 - `docs/acceptance/run_2026-11-18T044943Z.md` (commit 45b4782, after T-109..T-121): all steps PASS (defects: 11
   recorded, 1 open minor, 0 release blockers; unit; 45/45 headless Nuke; 7/7 GUI; installer end to end with the
   owner's set-up untouched; offline: 0 Python network events, 0 external connections).
