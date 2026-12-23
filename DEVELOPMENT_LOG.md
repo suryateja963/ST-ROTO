@@ -571,6 +571,6 @@ The owner asked to move the C++ parts to Python. There was no C++ code, only a p
 
 First Nuke run of the audit fixes. My mistake: I had merged the part-loss rule after unit tests only, and it broke the Nuke test `test_review_flags_reverse`. The extra flags are one real error (frame 23, IoU 0.42) and one false alarm under the occluder (frame 24, IoU 0.987). An area rule cannot tell the two apart, so the test now allows *lost* on frames where the occluder covers the object, and the limit is documented. Everything else passed; numbers in `research/probes/2026-12-22_release_020/RESULTS.md`. 0.2.0 is not published.
 
-## 2026-12-23 - Release 0.2.0 published (D-048)
+## 2026-12-23 - Release 0.2.0 published (D-049)
 
 The owner approved publishing. GitHub pre-release `v0.2.0` with the four files built from 335c33a and tested in T-131.
