@@ -19,7 +19,7 @@ Owner's full specification: `docs/MASTER_PROMPT.md` (authoritative). Public repo
 
 1. Everything stays in `D:\ST-ROTO` (D-001/D-006): code, models, venvs, caches, probes. Use the session scratchpad only for throw-away files.
 2. Never claim untested work is done; label prototypes; report failures and own mistakes honestly in `DEVELOPMENT_LOG.md`.
-3. Never silently reduce scope (§28). Features planned in C++ are built in Python where Nuke supports it (D-047, changes D-011): Deep and viewer clicks are done (T-130).
+3. Never silently reduce scope (§28). Features planned in C++ are built in Python where Nuke supports it (D-047, changes D-011): Deep and viewer clicks are done (T-130). Custom drawing over the viewer stays mandatory for 1.0 and waits for a plug-in-capable licence (D-048).
 4. No model download without owner approval (§15). Approved so far: D-015 + SAM 2.1 large. Weights and exports are never committed (`models/weights/`, `models/onnx/` ignored; checksums in `models/manifests/`).
 5. Privacy: never publish the owner's email or local user name/paths (redact temp paths in probe outputs). Commit ONLY via `tools/dev/commit_checked.ps1 -MessageFile <file>` (it aborts on any privacy match). Commits use `suryateja963` / `74024559+suryateja963@users.noreply.github.com` (repo-local git config). Before each commit run: `git grep --cached -i -n -e surya -e gmail | Select-String -NotMatch 'suryateja963'` → must print nothing.
 6. Ask before system-wide changes (installs outside the project, NUKE_PATH, ~/.nuke). The owner has NOT enabled the plugin in their Nuke yet (see `docs/INSTALL.md`).

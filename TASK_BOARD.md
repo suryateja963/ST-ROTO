@@ -123,7 +123,7 @@ Updated 2026-12-22.
 | ID | Task | Blocked by |
 |---|---|---|
 | T-077 | Silhouette / Mocha direct shape formats — need those applications (or published specs) to validate; both already export Nuke Roto, which ST-ROTO ingests | Silhouette / Mocha applications or published specs to validate against |
-| T-011b | In-process inference prototypes, routes B and D (NDK C++) | D-019: Build Tools only with a plug-in-capable licence (D-009/D-011) |
+| T-011b | Custom drawing over the viewer image (NDK C++), mandatory for 1.0 (D-048). The former in-process inference prototypes are no longer needed (D-047) | D-019: Build Tools only with a plug-in-capable licence (D-009/D-011) |
 
 ## In progress
 
