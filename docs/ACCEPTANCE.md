@@ -31,7 +31,7 @@ Verified environment so far: Windows 11, Nuke 17.1v3 **Non-commercial** only, RT
 | 19 | Complete documentation | manual review; unit test keeps the API reference in step with the code | `docs/MANUAL.md`, `docs/DEVELOPER_GUIDE.md` (T-124), `docs/INSTALL.md`, `docs/API_REFERENCE.md` (generated, T-125), release notes, registers, RESULTS files | **partly** | install guide verified on one edition only (17.1 NC; other versions/editions documented as untested); not yet reviewed by an artist |
 | 20 | No critical release-blocking defects | automated `defects` step: no OPEN row with 'blocks release = yes' in DEFECTS.md; every acceptance run green | `DEFECTS.md` (T-105): the counts are in each acceptance report | **partly** | criteria 1-19 still have gaps; the register is only as complete as testing so far |
 
-**Summary:** 3 met (v0), 16 partly, 1 not met (16, compatibility claims). Blocked items: C++/NDK (licence), Silhouette/Mocha formats
+**Summary:** 3 met (v0), 16 partly, 1 not met (16, compatibility claims). Blocked items: custom viewer drawing (C++/NDK, licence; D-048), Silhouette/Mocha formats
 (applications). The largest remaining gaps for 1.0: other Nuke versions/editions (2, 16), real production shots
 by an artist (3, 4), AMD/Intel GPUs (14).
 
